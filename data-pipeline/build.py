@@ -1,6 +1,9 @@
 import json, sys, os, re
 sys.path.insert(0, os.path.dirname(__file__))
 from curate import C, CATS, R, NOTE_EXTRA
+from ko_items import K
+import datetime
+SUBKO = json.load(open('/home/claude/data/subko.json'))
 
 D = '/home/claude/data'
 raw = json.load(open(f'{D}/raw.json'))
@@ -101,9 +104,17 @@ for c in C:
         it['note'] = '스킬이 아닌 앱·도구입니다' + (' · 명령어로 설치' if inst else ' · GitHub 안내에 따라 설치')
     it['n'] = len(subs) if subs else (len(inst) if inst and k != 'tool' else 0)
     if k == 'plugin' and not subs: it['n'] = len(inst[0]['p'])
+    if c['id'] == 'babysitter':
+        it['more'] = len(subs); subs = []
+        it['note'] = '플러그인 babysitter@babysitter · 도메인 스킬 2,000여 개는 GitHub에서 확인 (모터 관련 스킬은 별도 카드)'
     for s in subs:
         tg = infer(s['n'], s.get('d', ''), it['g'])
         if tg: s['tg'] = tg
+        ko = SUBKO.get(c['id'] + '::' + s['n'])
+        if ko: s['k'] = ko
+    kk = K.get(c['id'])
+    assert kk, 'no ko for ' + c['id']
+    it.update(kw=kk['kw'], core=kk['core'], long=kk['long'], ex=kk.get('ex', []))
     CAP = 400
     if len(subs) > CAP:
         it['more'] = len(subs) - CAP; subs = subs[:CAP]
@@ -127,7 +138,7 @@ alltags = {}
 for it in items:
     for g in it['g'] + [t for s in it['sub'] for t in s.get('tg', [])]: alltags[g] = alltags.get(g, 0) + 1
 sub_tags = sorted([t for t in alltags if t not in CATS], key=lambda t: -alltags[t])
-out = dict(generated='2026-12-08', cats=CATS, tags=sub_tags, items=items)
+out = dict(generated=datetime.date.today().isoformat(), cats=CATS, tags=sub_tags, items=items)
 os.makedirs('/home/claude/site', exist_ok=True)
 s = json.dumps(out, ensure_ascii=False, separators=(',', ':'))
 open('/home/claude/site/catalog.json', 'w').write(s)

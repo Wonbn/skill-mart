@@ -4,6 +4,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Claude 마트</title>
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48'%3E%3Cpath d='M22 5C23.6 16 28 20.4 39 22 28 23.6 23.6 28 22 39 20.4 28 16 23.6 5 22 16 20.4 20.4 16 22 5Z' fill='%23d4ff3a' stroke='%23d4ff3a' stroke-width='3' stroke-linejoin='round'/%3E%3Cpath d='M38 4C38.5 7.5 40 9 43.5 9.5 40 10 38.5 11.5 38 15 37.5 11.5 36 10 32.5 9.5 36 9 37.5 7.5 38 4Z' fill='%23d4ff3a' stroke='%23d4ff3a' stroke-width='1.6' stroke-linejoin='round'/%3E%3C/svg%3E">
+<link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
 <meta name="claude:search" content="Claude 마트: Claude 스킬과 플러그인, 함께 쓰는 앱·도구를 쇼핑하듯 둘러보고 장바구니에 담아 한 번에 설치하는 카드형 카탈로그입니다. 종류(플러그인·스킬·앱·도구), 카테고리, 태그로 거르고 묶음 안의 낱개 스킬까지 찾으며, GitHub 별 개수와 최근 업데이트로 정렬합니다. 어두운 배경에 둥둥 떠다니며 흔들리는 큰 카드들이 놓인 쇼핑몰 같은 화면입니다. 스킬 스토어, 플러그인 마켓, 설치 스크립트 생성기.">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Nunito:wght@400..900&display=swap">
@@ -31,8 +34,20 @@ a{color:inherit}
 <style>
 .top{position:sticky;top:0;z-index:30;background:rgba(11,11,13,.86);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border-bottom:1px solid #1b1b20}
 .bar{display:flex;align-items:center;gap:14px;height:64px}
-.logo{display:flex;align-items:center;gap:8px;font-weight:800;font-size:21px;letter-spacing:-.03em;text-decoration:none;white-space:nowrap}
-.logo i{width:26px;height:26px;border-radius:9px;background:var(--lime);display:grid;place-items:center;color:#111;font-style:normal;font-size:15px}
+.logo{display:flex;align-items:center;gap:11px;font-weight:900;font-size:27px;letter-spacing:-.02em;text-decoration:none;white-space:nowrap;line-height:1}
+.logo .wm{background:linear-gradient(100deg,#fff 0%,#fff 38%,var(--lime) 50%,#fff 62%,#fff 100%);background-size:250% 100%;-webkit-background-clip:text;background-clip:text;color:transparent;animation:shine 5.5s ease-in-out infinite}
+.logo .wm b{color:var(--lime);-webkit-text-fill-color:var(--lime)}
+.mark{position:relative;width:46px;height:46px;flex:none}
+.mark svg{width:100%;height:100%;overflow:visible}
+.mark .glow{animation:glow 2.8s ease-in-out infinite}
+.mark .tw{transform-box:fill-box;transform-origin:center;animation:twinkle 2.4s ease-in-out infinite}
+.mark .tw2{animation-delay:-1.2s}
+.mark .sweep{animation:sweep 3.6s ease-in-out infinite}
+@keyframes shine{0%,30%{background-position:120% 0}70%,100%{background-position:-20% 0}}
+@keyframes glow{50%{opacity:.35}}
+@keyframes twinkle{0%,100%{transform:scale(.35) rotate(0);opacity:.2}45%{transform:scale(1) rotate(45deg);opacity:1}}
+@keyframes sweep{0%,55%{transform:translateX(-40px)}85%,100%{transform:translateX(40px)}}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
 .search{flex:1;max-width:560px;margin:0 auto;position:relative}
 .search input{width:100%;height:44px;border-radius:14px;border:1px solid var(--line);background:var(--panel);padding:0 44px 0 42px;font-size:16px;outline:none}
 .search input:focus{border-color:#55555f}
@@ -44,17 +59,28 @@ a{color:inherit}
 @keyframes bump{30%{transform:scale(1.14)}60%{transform:scale(.95)}}
 .tick{display:flex;align-items:center;gap:14px;height:44px;margin:14px 0 0;padding:0 16px;border-radius:14px;background:var(--panel);overflow:hidden;font-size:14px}
 .tick strong{white-space:nowrap;display:flex;gap:6px;align-items:center}
-.tick strong::before{content:"";width:7px;height:7px;border-radius:50%;background:var(--red);box-shadow:0 0 0 4px rgba(255,90,90,.18)}
+.tick strong::before{content:"";width:8px;height:8px;border-radius:50%;background:var(--red);box-shadow:0 0 0 0 rgba(255,90,90,.6);animation:blink 1.2s ease-in-out infinite}
+@keyframes blink{0%,100%{opacity:1;box-shadow:0 0 0 0 rgba(255,90,90,.55)}50%{opacity:.25;box-shadow:0 0 0 7px rgba(255,90,90,0)}}
 .tick .rail{flex:1;overflow:hidden;mask-image:linear-gradient(90deg,transparent,#000 6%,#000 94%,transparent)}
 .tick .run{display:flex;gap:28px;width:max-content;animation:run 46s linear infinite}
 .tick .run button{color:var(--mute);white-space:nowrap}.tick .run button:hover{color:var(--ink)}
 .tick .run em{font-style:normal;color:var(--ink);font-weight:700;margin-right:6px}
 @keyframes run{to{transform:translateX(-50%)}}
-@media(max-width:640px){.search kbd,.cartbtn span{display:none}.logo span{display:none}}
+@media(max-width:640px){.search kbd,.cartbtn span{display:none}.logo .wm{display:none}}
 </style>
 <header class="top">
   <div class="wrap bar">
-    <a class="logo" href="#" id="home"><i>✦</i><span>claude mart</span></a>
+    <a class="logo" href="#" id="home" aria-label="Claude 마트 처음으로"><span class="mark" aria-hidden="true"><svg viewBox="0 0 48 48">
+      <defs><linearGradient id="lg1" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#f6ffb8"/><stop offset=".45" stop-color="#d4ff3a"/><stop offset="1" stop-color="#9fd400"/></linearGradient>
+      <clipPath id="sc"><path d="M22 7C23.4 16.6 27.4 20.6 37 22 27.4 23.4 23.4 27.4 22 37 20.6 27.4 16.6 23.4 7 22 16.6 20.6 20.6 16.6 22 7Z"/></clipPath>
+      <filter id="gl" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="3.2"/></filter></defs>
+      <rect x="1" y="1" width="46" height="46" rx="14" fill="#0b0b0d" stroke="#2c3a08" stroke-width="1.5"/>
+      <path class="glow" d="M22 7C23.4 16.6 27.4 20.6 37 22 27.4 23.4 23.4 27.4 22 37 20.6 27.4 16.6 23.4 7 22 16.6 20.6 20.6 16.6 22 7Z" fill="#d4ff3a" filter="url(#gl)" opacity=".75"/>
+      <path d="M22 7C23.4 16.6 27.4 20.6 37 22 27.4 23.4 23.4 27.4 22 37 20.6 27.4 16.6 23.4 7 22 16.6 20.6 20.6 16.6 22 7Z" fill="url(#lg1)" stroke="#d4ff3a" stroke-width="2.4" stroke-linejoin="round"/>
+      <g clip-path="url(#sc)"><rect class="sweep" x="10" y="-6" width="7" height="60" fill="#fff" opacity=".85" transform="rotate(25 22 22)"/></g>
+      <path class="tw" d="M37 7.5C37.4 10.3 38.7 11.6 41.5 12 38.7 12.4 37.4 13.7 37 16.5 36.6 13.7 35.3 12.4 32.5 12 35.3 11.6 36.6 10.3 37 7.5Z" fill="#f6ffb8" stroke="#f6ffb8" stroke-width="1.2" stroke-linejoin="round"/>
+      <path class="tw tw2" d="M36 33C36.3 35 37 35.7 39 36 37 36.3 36.3 37 36 39 35.7 37 35 36.3 33 36 35 35.7 35.7 35 36 33Z" fill="#d4ff3a" stroke="#d4ff3a" stroke-width="1" stroke-linejoin="round"/>
+    </svg></span><span class="wm">claude <b>mart</b></span></a>
     <label class="search"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
       <input id="q" type="search" placeholder="스킬, 기능, 태그, 저장소 검색" autocomplete="off" aria-label="검색"><kbd>/</kbd></label>
     <button class="cartbtn" id="cartBtn" aria-label="장바구니 열기"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 4h2l2.4 11.2a2 2 0 0 0 2 1.6h7.7a2 2 0 0 0 2-1.5L21 8H6.2"/><circle cx="10" cy="20" r="1.4"/><circle cx="17" cy="20" r="1.4"/></svg><span>장바구니</span><b id="cartCount">0</b></button>
@@ -65,9 +91,9 @@ a{color:inherit}
   <div class="tick" aria-label="인기 스킬"><strong>실시간 인기 스킬</strong><div class="rail"><div class="run" id="tick"></div></div></div>
 
 <style>
-.head{display:flex;align-items:end;justify-content:space-between;gap:16px;flex-wrap:wrap;margin:34px 0 14px}
+.head{display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap;margin:26px 0 16px}
 .head h1{font-size:clamp(28px,4vw,40px);line-height:1.05;margin:0;letter-spacing:-.015em;text-wrap:balance}
-.head p{margin:8px 0 0;color:var(--mute);font-size:15px}
+.head p{margin:0;color:#c9c9d1;font-size:16px}
 .head h1{color:var(--lime)}
 .bar2{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;margin:4px 0 16px}
 .types{display:flex;flex-wrap:wrap;gap:4px;padding:4px;border-radius:16px;background:var(--panel);border:1px solid var(--line)}
@@ -107,7 +133,7 @@ a{color:inherit}
 #count{color:var(--mute);font-size:14px}
 </style>
   <section aria-label="필터">
-    <div class="head"><div><h1>Claude 마트</h1><p>담아서 한 번에 설치하세요. GitHub 별·업데이트 정보는 매일 자동으로 갱신되고(마지막 갱신 <span class="gen">2026-12-08</span>), 상세를 열면 그 저장소는 실시간 값으로 바뀝니다.</p></div><span id="count"></span></div>
+    <div class="head"><div><h1 class="sr">Claude 마트</h1><p>담아서 한 번에 설치하세요. GitHub 별·업데이트 정보는 매일 자동으로 갱신됩니다. (마지막 갱신 <span class="gen">2026-12-09</span>)</p></div><span id="count"></span></div>
     <div class="bar2">
       <div class="types" id="types" role="toolbar" aria-label="종류"></div>
       <div class="unit" id="unit" role="group" aria-label="보기 단위"><button data-unit="repo" aria-pressed="true">저장소별</button><button data-unit="single" aria-pressed="false">낱개 스킬</button></div>
@@ -135,7 +161,27 @@ a{color:inherit}
 @media(max-width:460px){.grid.fixed{grid-template-columns:1fr}}
 .cw{animation:bob var(--t,7s) ease-in-out var(--d,0s) infinite;will-change:transform}
 @keyframes bob{50%{transform:translateY(var(--a,-7px))}}
-.card{position:relative;border-radius:var(--r);transform-style:preserve-3d;outline:none;cursor:pointer}
+.pw{height:100%;transform:translate(var(--px,0),var(--py,0)) scale(var(--ps,1));transition:transform .6s cubic-bezier(.3,1.55,.5,1) var(--wd,0ms)}
+.card{position:relative;aspect-ratio:21/25;perspective:1400px;outline:none;cursor:pointer;border-radius:var(--r)}
+.card.on{z-index:4}
+.flip{position:relative;width:100%;height:100%;transform-style:preserve-3d;transition:transform .8s cubic-bezier(.3,1.3,.45,1)}
+.card.on .flip,.card:focus-within .flip{transform:rotateY(180deg)}
+.face{position:absolute;inset:0;display:flex;flex-direction:column;backface-visibility:hidden;-webkit-backface-visibility:hidden;border-radius:var(--r)}
+.front .cover{flex:1;aspect-ratio:auto}
+.back{transform:rotateY(180deg);padding:18px 18px 16px;background:linear-gradient(160deg,color-mix(in srgb,var(--c) 22%,#121216) 0%,#121216 55%);border:1px solid color-mix(in srgb,var(--c) 45%,#2a2a31);gap:7px;overflow:hidden;box-shadow:0 24px 50px -20px color-mix(in srgb,var(--c) 70%,transparent)}
+.back.tool{background:#141418;border-color:#33333b}
+.bh{display:flex;align-items:center;gap:8px;font-size:12px;font-weight:800}
+.bk{padding:4px 10px;border-radius:999px;background:var(--c);color:var(--gi)}.back.tool .bk{background:#33333b;color:#ddd}
+.bs{margin-left:auto;display:flex;gap:4px;align-items:center}.bs svg{color:#ffd23f}
+.back h3{margin:4px 0 0;font-size:19px;line-height:1.25;letter-spacing:-.01em}
+.bd{margin:0;font-size:14px;line-height:1.5;color:#d9d9e0}
+.back h5{margin:6px 0 0;font-size:12px;font-weight:800;color:var(--c)}.back.tool h5{color:#bbb}
+.bc{margin:0;padding:0;list-style:none;display:grid;gap:5px;flex:1;min-height:0;overflow:hidden}
+.bc li{position:relative;padding-left:16px;font-size:13.5px;line-height:1.45;color:#e6e6ec}
+.bc li::before{content:"";position:absolute;left:2px;top:.55em;width:7px;height:7px;border-radius:50%;background:var(--c)}
+.bt{display:flex;flex-wrap:wrap;gap:5px}.bt span{font-size:11.5px;padding:2px 8px;border-radius:999px;background:rgba(255,255,255,.07);color:#cfcfd6}.bt .breq{background:#ffe14d;color:#211a00;font-weight:800}
+.ba{display:flex;gap:6px;flex-wrap:wrap}.ba .btn{height:36px;padding:0 12px;font-size:13px}.ba .btn.add{background:#000;color:#fff}.ba .btn.add.in{background:var(--lime);color:#111}
+@media(hover:none){.card.on .flip,.card:focus-within .flip{transform:none}.back{display:none}}
 .cover{position:relative;aspect-ratio:4/3;border-radius:var(--r);overflow:hidden;background:var(--c);isolation:isolate;box-shadow:0 18px 40px -22px var(--c),0 2px 0 rgba(255,255,255,.08) inset}
 .cover::before{content:"";position:absolute;inset:-30%;background:radial-gradient(closest-side at var(--lx,70%) var(--ly,20%),rgba(255,255,255,.45),transparent 70%);z-index:-1;transition:opacity .3s}
 .cover::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,transparent 45%,rgba(0,0,0,.28));z-index:-1}
@@ -153,15 +199,19 @@ a{color:inherit}
 .chips span:nth-child(2n){background:rgba(17,17,20,.82);color:#fff}
 .cover.tool .chips span{background:#33333a;color:#cfcfd6}
 @keyframes drift{50%{transform:translate(-6px,-4px) rotate(-1.5deg)}}
-.act{position:absolute;right:12px;bottom:12px;display:flex;gap:6px;opacity:0;transform:translateY(8px);transition:.25s}
-.card:hover .act,.card:focus-within .act{opacity:1;transform:none}
-@media(hover:none){.act{opacity:1;transform:none}}
+.jelly{animation:jelly .55s cubic-bezier(.3,1.6,.5,1)}
+@keyframes jelly{0%{transform:scale(1)}30%{transform:scale(1.12,.86)}50%{transform:scale(.94,1.08)}70%{transform:scale(1.04,.97)}100%{transform:scale(1)}}
+.bob{animation:bobw .6s ease-out var(--bd,0ms)}
+@keyframes bobw{0%,100%{transform:translateY(0)}35%{transform:translateY(var(--bh,-4px))}65%{transform:translateY(calc(var(--bh,-4px) * -.35))}}
+.rip{position:absolute;border-radius:50%;background:radial-gradient(circle,rgba(255,255,255,.45) 0%,rgba(255,255,255,.18) 40%,transparent 70%);transform:scale(0);animation:rip .65s ease-out forwards;pointer-events:none}
+@keyframes rip{to{transform:scale(1);opacity:0}}
 .btn{height:38px;padding:0 14px;border-radius:12px;font-weight:700;font-size:14px;display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
 .btn.add{background:#111;color:#fff}.btn.add.in{background:var(--lime);color:#111}
 .btn.now{background:#fff;color:#111}
 .btn.ghost{background:var(--panel2);color:var(--ink)}
 .btn:disabled{opacity:.45;cursor:not-allowed}
-.meta{display:flex;gap:12px;align-items:center;padding:14px 4px 0}
+.meta{display:flex;gap:12px;align-items:center;padding:14px 4px 2px}
+.meta .ic{background:var(--c);color:var(--gi)}
 .ic{flex:none;width:38px;height:38px;border-radius:12px;background:var(--c);display:grid;place-items:center;font-weight:800;color:var(--gi,#111);font-size:16px}
 .ic.tool{background:#2a2a31;color:#bbb}
 .meta h3{margin:0;font-size:17px;line-height:1.3;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;letter-spacing:-.01em}
@@ -206,6 +256,7 @@ footer p{max-width:70ch;margin:6px 0}
   <p><b style="color:var(--ink)">설치는 어떻게 되나요?</b> 웹페이지는 보안상 내 컴퓨터에 직접 파일을 쓸 수 없어서, 장바구니를 <b>한 번 붙여 넣으면 끝나는 설치 스크립트</b>로 바꿔 드립니다. 플러그인은 Claude Code CLI(<code>claude plugin install</code>)로, 단일 스킬 폴더는 git으로 <code>~/.claude/skills</code>에 복사합니다.</p>
   <p><b style="color:#ffe14d">⚠ 필수</b> 표시는 그 스킬이 동작하려면 먼저 깔려 있어야 하는 프로그램이 있다는 뜻입니다. 설치 스크립트가 시작할 때 있는지 확인해 알려 주고, 같이 쓰면 좋은 프로그램은 상세 화면의 ‘같이 쓰면 좋아요’에 모아 두었습니다.</p>
   <p><b style="color:var(--ink)">앱·도구</b> 표시는 스킬이 아니라 독립 프로그램입니다. 함께 쓰면 좋은 도구라 진열해 두었고, 설치는 각 GitHub 안내를 따릅니다.</p>
+  <p>Claude 마트는 Anthropic과 관련 없는 비공식 커뮤니티 카탈로그입니다. 각 스킬의 저작권과 책임은 해당 저장소 제작자에게 있습니다.</p>
   <p>장바구니는 이 브라우저에만 저장됩니다. 데이터 기준일 <span class="gen">2026-12-08</span>.</p>
 </footer>
 
@@ -221,7 +272,10 @@ footer p{max-width:70ch;margin:6px 0}
 .dinfo h2{margin:6px 0 6px;font-size:clamp(26px,3.4vw,38px);line-height:1.12;letter-spacing:-.01em;text-wrap:balance}
 .drepo{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;color:var(--mute);font-size:14px}
 .drepo a{color:var(--ink);font-weight:600;text-decoration:none;border-bottom:1px solid #444}
-.dinfo .lead{font-size:17px;margin:14px 0}
+.dinfo .lead{font-size:18px;font-weight:700;margin:12px 0 6px}
+.dinfo .long{font-size:15.5px;color:#d6d6dc;margin:0 0 12px;line-height:1.65}
+.dh{margin:14px 0 6px;font-size:14px;font-weight:800;color:var(--lime)}
+.exl li::marker{content:'→  ';color:var(--lime)}
 .dinfo>ul{margin:0 0 14px;padding-left:20px;color:#d6d6dc}
 .dinfo>ul>li{margin:3px 0}
 .chiprow{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0}
@@ -273,7 +327,8 @@ footer p{max-width:70ch;margin:6px 0}
 .mini{position:relative;padding:16px 16px 14px;border-radius:18px;background:var(--panel);border:1px solid var(--line);display:flex;flex-direction:column;gap:8px;min-height:170px;transform-style:preserve-3d}
 .mini::before{content:"";position:absolute;left:16px;top:0;width:34px;height:4px;border-radius:0 0 4px 4px;background:var(--c)}
 .mini h4{margin:4px 0 0;font-size:15.5px;line-height:1.3;word-break:break-all}
-.mini p{margin:0;font-size:13.5px;color:var(--mute);display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;flex:1}
+.mini p{margin:0;font-size:14px;color:#dcdce3;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+.mini p.me{font-size:12px;color:var(--mute);-webkit-line-clamp:2;flex:1}
 .mini .row{display:flex;gap:6px}
 .mini .btn{height:34px;padding:0 12px;font-size:13px}
 .mini .btn.add{background:var(--panel2)}.mini .btn.add.in{background:var(--lime);color:#111}

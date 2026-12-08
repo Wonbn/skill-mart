@@ -355,5 +355,5 @@ R = {
  "simulink-toolkit": dict(req=[("MATLAB R2023a+ · Simulink", "모델 읽기·작성·테스트", "matlab"), ("MATLAB MCP 서버 (MATLAB Agentic Toolkit)", "에이전트 ↔ MATLAB 연결", None)], rec=[("simulink-design-motor-control", "모터 제어 전용 스킬", "@simulink-motor-control")]),
  "claude-engineering-skills": dict(req=[PY(), ("numpy scipy sympy matplotlib pint fluids thermo CoolProp pyvista networkx", "pip install 로 한 번에 설치", None)], rec=[("ANSYS · COMSOL · SolidWorks", "통합 스킬용 상용 소프트웨어", None), ("NIST REFPROP", "물성 DB (라이선스)", None), ("ansys-expert", "ANSYS Workbench 전문 스킬", "@ansys-expert")]),
 }
-NOTE_EXTRA = {"motor-foc-control": "스킬 본문이 중국어로 작성되어 있습니다.", "electric-machines-engineer": "원래 Hermes Agent 플러그인의 스킬이지만 SKILL.md 형식이라 Claude에서도 읽힙니다.",
+NOTE_EXTRA = {"electric-machines-engineer": "원래 Hermes Agent 플러그인의 스킬이지만 SKILL.md 형식이라 Claude에서도 읽힙니다.",
               "frontend-slides": "README 권장대로 마켓플레이스를 HTTPS 주소로 추가합니다."}

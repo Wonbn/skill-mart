@@ -69,9 +69,9 @@ function matches(it) {
   if (!passType(e) || !passCat(e) || !passTags(e)) return false;
   it._hit = null;
   if (!st.q) return true;
-  const hay = [it.t, it.d, it.repo, tagHay(it.g), it.f.join(' '), KIND[it.k]].join(' ').toLowerCase();
+  const hay = [it.t, it.d, it.repo, tagHay(it.g), it.f.join(' '), (it.kw || []).join(' '), (it.core || []).join(' '), it.long || '', KIND[it.k]].join(' ').toLowerCase();
   if (words().every(w => hay.includes(w))) return true;
-  const h = it.sub.filter(s => words().every(w => (s.n + ' ' + s.d).toLowerCase().includes(w)));
+  const h = it.sub.filter(s => words().every(w => (s.n + ' ' + s.d + ' ' + (s.k || '')).toLowerCase().includes(w)));
   if (h.length) { it._hit = h.slice(0, 3).map(s => s.n).join(', ') + (h.length > 3 ? ` 외 ${h.length - 3}` : ''); return true; }
   return false;
 }
@@ -80,13 +80,13 @@ function buildFlat() {
   for (const it of D.items) {
     if (it.k === 'tool') continue;
     if (it.k === 'skill' || (it.k === 'skills' && !it.sub.length)) FL.push({ key: it.id, n: it.t, d: it.d, it, ty: 'skill', g: it.g });
-    for (const s of it.sub) FL.push({ key: it.id + '::' + s.n, n: s.n, d: s.d || '', it, ty: it.k === 'official' ? 'plugin' : 'skill', g: s.tg ? [...it.g, ...s.tg] : it.g });
+    for (const s of it.sub) FL.push({ key: it.id + '::' + s.n, n: s.n, d: s.k || s.d || '', en: s.d || '', it, ty: it.k === 'official' ? 'plugin' : 'skill', g: s.tg ? [...it.g, ...s.tg] : it.g });
   }
 }
 function matchesFlat(e) {
   if (!passType(e) || !passCat(e) || !passTags(e)) return false;
   if (!st.q) return true;
-  const hay = (e.n + ' ' + e.d + ' ' + e.it.t + ' ' + tagHay(e.g)).toLowerCase();
+  const hay = (e.n + ' ' + e.d + ' ' + (e.en || '') + ' ' + e.it.t + ' ' + tagHay(e.g)).toLowerCase();
   return words().every(w => hay.includes(w));
 }
 const SORTS = { stars: (a, b) => b.s - a.s, recent: (a, b) => (b.pu || '').localeCompare(a.pu || '') || b.s - a.s, skills: (a, b) => b.n - a.n || b.s - a.s, name: (a, b) => a.t.localeCompare(b.t, 'ko'), pick: (a, b) => a._i - b._i };
@@ -116,12 +116,10 @@ function drawFilters() {
 /* ---------- cards ---------- */
 function coverHTML(it, big) {
   const [c, gi] = col(it), tool = it.k === 'tool';
-  const chipsSrc = it.sub.length ? it.sub.map(s => s.n) : it.f;
-  const chips = chipsSrc.slice(0, big ? 5 : 4).map((s, i) => `<span style="--i:${i}">${esc(s)}</span>`).join('');
+  const chips = (it.kw || it.f).slice(0, big ? 5 : 4).map((s, i) => `<span style="--i:${i}">${esc(s)}</span>`).join('');
   return `<div class="cover${tool ? ' tool' : ''}" style="--c:${c};--gi:${gi}">
     <span class="starb">${starSvg}${fmt(it.s)}</span><span class="kind">${KIND[it.k]}</span>${it.req.length ? `<span class="reqb" title="설치 전에 필요한 프로그램 ${it.req.length}개">⚠ 필수 ${it.req.length}</span>` : ''}
-    <div class="chips">${chips}</div><div class="glyph">${esc(glyph(it.t))}</div>
-    ${big ? '' : actHTML(it)}</div>`;
+    <div class="chips">${chips}</div><div class="glyph">${esc(glyph(it.t))}</div></div>`;
 }
 function actHTML(it, cls = '') {
   if (it.k === 'official') return `<div class="act ${cls}"><button class="btn now" data-open="${it.id}">골라 담기</button></div>`;
@@ -131,11 +129,33 @@ function actHTML(it, cls = '') {
 function cardHTML(it, i) {
   const [c, gi] = col(it);
   const sub = it.k === 'official' ? `플러그인 ${it.n}개` : it.n > 1 ? `스킬 ${it.n}개` : '스킬 1개';
+  const meta = it.k === 'tool' ? '앱·도구' : esc(prim(it)) + ' · ' + sub;
+  const tags = it.g.filter(t => !D.cats.includes(t)).slice(0, 3);
   return `<article class="cw" style="--d:${(-(i * 1.37) % 7).toFixed(2)}s;--t:${(6 + (i % 5) * .6).toFixed(1)}s;--a:${-5 - (i % 4) * 1.5}px">
-   <div class="card" data-id="${it.id}" tabindex="0" role="button" aria-label="${esc(it.t)} 상세 보기">${coverHTML(it)}
-    <div class="meta"><div class="ic${it.k === 'tool' ? ' tool' : ''}" style="--c:${c};--gi:${gi}">${esc(glyph(it.t)[0])}</div>
-     <div><h3>${esc(it.t)}</h3><p>${it.k === 'tool' ? '앱·도구' : esc(prim(it)) + ' · ' + sub} · ${esc(it.repo.split('/')[0])}</p></div></div>
-    ${it._hit ? `<div class="hit">하위 스킬 일치: ${esc(it._hit)}</div>` : ''}</div></article>`;
+   <div class="pw"><div class="card" data-id="${it.id}" tabindex="0" role="button" aria-label="${esc(it.t)} 상세 보기" style="--c:${c};--gi:${gi}">
+    <div class="flip">
+     <div class="face front">${coverHTML(it)}
+      <div class="meta"><div class="ic${it.k === 'tool' ? ' tool' : ''}">${esc(glyph(it.t)[0])}</div>
+       <div><h3>${esc(it.t)}</h3><p>${meta} · ${esc(it.repo.split('/')[0])}</p></div></div>
+      ${it._hit ? `<div class="hit">하위 스킬 일치: ${esc(it._hit)}</div>` : ''}
+     </div>
+     <div class="face back${it.k === 'tool' ? ' tool' : ''}">
+      <div class="bh"><span class="bk">${KIND[it.k]}</span><span class="bs">${starSvg}${fmt(it.s)}</span></div>
+      <h3>${esc(it.t)}</h3>
+      <p class="bd">${esc(it.d)}</p>
+      <h5>핵심 기능</h5>
+      <ul class="bc">${(it.core || it.f).slice(0, 4).map(x => `<li>${esc(x)}</li>`).join('')}</ul>
+      <div class="bt">${it.req.length ? `<span class="breq">⚠ 필수 ${it.req.length}</span>` : ''}${tags.map(t => `<span>#${esc(t)}</span>`).join('')}</div>
+      <div class="ba">${backAct(it)}</div>
+     </div>
+    </div>
+   </div></div></article>`;
+}
+function backAct(it) {
+  const more = `<button class="btn ghost" data-open="${it.id}">자세히</button>`;
+  if (it.k === 'official') return `<button class="btn now" data-open="${it.id}">골라 담기 ${it.n}개</button>` + more;
+  if (!installable(it)) return `<a class="btn now" href="${esc(it.url)}" target="_blank" rel="noopener" data-stop>GitHub 열기 ↗</a>` + more;
+  return `<button class="btn add" data-add="${it.id}">담기</button><button class="btn now" data-now="${it.id}">바로 설치</button>` + more;
 }
 function singleHTML(e, i) {
   const [c, gi] = col(e.it), ex = e.g.filter(t => !D.cats.includes(t)).slice(0, 3);
@@ -143,7 +163,7 @@ function singleHTML(e, i) {
    <div class="scard" data-single="${esc(e.key)}" tabindex="0" role="button" style="--c:${c};--gi:${gi}" aria-label="${esc(e.n)} 자세히 보기">
     <div class="sh2"><span class="sdot"></span><span class="sk">${e.ty === 'plugin' ? '플러그인' : '스킬'}</span><span class="ss">${starSvg}${fmt(e.it.s)}</span></div>
     <h3>${esc(e.n)}</h3><p class="from">${esc(e.it.t)}${e.key === e.it.id ? '' : ' 안의 ' + (e.ty === 'plugin' ? '플러그인' : '스킬')}</p>
-    <p class="sd">${esc(e.d || '설명 없음')}</p>
+    <p class="sd"${e.en && e.en !== e.d ? ` title="${esc(e.en)}"` : ''}>${esc(e.d || '설명 없음')}</p>
     <div class="stg">${ex.map(t => `<span>#${esc(t)}</span>`).join('')}</div>
     <div class="row"><button class="btn add" data-add="${esc(e.key)}">담기</button><button class="btn now" data-now="${esc(e.key)}">바로 설치</button></div>
    </div></article>`;
@@ -164,6 +184,7 @@ function draw() {
     g.innerHTML = (fl ? `<div class="hint">낱개 스킬 <b>${fl.toLocaleString()}개</b>도 검색어와 맞아요 <button class="btn ghost" data-unit="single">낱개로 보기 →</button></div>` : '')
       + (L.length ? L.map(cardHTML).join('') : `<div class="empty"><b>조건에 맞는 항목이 없어요</b>검색어나 태그를 줄여 보세요.</div>`);
   }
+  curCard = null;
   syncCart();
 }
 function ticker() {
@@ -238,9 +259,11 @@ function openDetail(id, q) {
   const it = BY[id]; if (!it) return; cur = it; subQ = q || ''; subN = 48;
   const [c] = col(it);
   const head = `<button class="x" data-close aria-label="닫기">×</button>
-   <div class="dhero"><div class="card" style="cursor:default">${coverHTML(it, true)}</div>
+   <div class="dhero"><div class="dcover">${coverHTML(it, true)}</div>
     <div class="dinfo"><div class="drepo"><span style="color:${it.k === 'tool' ? '#bbb' : c};font-weight:700">${KIND[it.k]}</span><a href="${esc(it.url)}" target="_blank" rel="noopener">${esc(it.repo)} ↗</a><span id="dstar">★ ${it.s.toLocaleString()}</span><span id="dpush">${it.pu ? '최근 커밋 ' + ago(it.pu) : ''}</span>${it.src ? `<span>출처 링크: ${esc(it.src)}</span>` : ''}</div>
-     <h2>${esc(it.t)}</h2><p class="lead">${esc(it.d)}</p><ul>${it.f.map(f => `<li>${esc(f)}</li>`).join('')}</ul>
+     <h2>${esc(it.t)}</h2><p class="lead">${esc(it.d)}</p><p class="long">${esc(it.long || '')}</p>
+     <h4 class="dh">핵심 기능</h4><ul>${(it.core || it.f).map(f => `<li>${esc(f)}</li>`).join('')}</ul>
+     ${it.ex && it.ex.length ? `<h4 class="dh">이렇게 써요</h4><ul class="exl">${it.ex.map(f => `<li>${esc(f)}</li>`).join('')}</ul>` : ''}
      <div class="chiprow">${it.g.map(g => `<button data-gotag="${esc(g)}">#${esc(g)}</button>`).join('')}</div>
      ${it.note ? `<p class="note">${esc(it.note)}</p>` : ''}${it.x ? `<p class="note">${esc(it.x)}</p>` : ''}
      ${progBox('need', '⚠ 설치 전에 필요해요', it.req.map(r => progRow(r)))}
@@ -257,12 +280,12 @@ function drawSubs() {
   const it = cur, box = $('#subs'); if (!box) return;
   if (!it.sub.length) { box.innerHTML = ''; return; }
   const [c] = col(it), q = subQ.toLowerCase();
-  const L = it.sub.filter(s => !q || (s.n + ' ' + s.d).toLowerCase().includes(q));
+  const L = it.sub.filter(s => !q || (s.n + ' ' + s.d + ' ' + (s.k || '')).toLowerCase().includes(q));
   const label = it.k === 'official' ? '플러그인' : '포함된 스킬';
   box.innerHTML = `<div class="sh"><h3>${label} ${it.sub.length.toLocaleString()}${it.more ? `+${it.more.toLocaleString()}` : ''}개</h3>${it.sub.length > 8 ? `<input id="subq" type="search" placeholder="${label} 검색" value="${esc(subQ)}" aria-label="${label} 검색">` : ''}</div>
-   <div class="mgrid">${L.slice(0, subN).map((s, i) => { const k = it.id + '::' + s.n; return `<div class="cw" style="--d:${(-(i * 0.9) % 6).toFixed(2)}s;--t:${(5.5 + (i % 4) * .5).toFixed(1)}s;--a:-4px"><div class="mini" style="--c:${c}"><h4>${esc(s.n)}</h4><p>${esc(s.d || '설명 없음')}</p><div class="row"><button class="btn add" data-add="${esc(k)}">담기</button><button class="btn now" data-now="${esc(k)}">바로 설치</button></div></div></div>`; }).join('')}</div>
+   <div class="mgrid">${L.slice(0, subN).map((s, i) => { const k = it.id + '::' + s.n; return `<div class="cw" style="--d:${(-(i * 0.9) % 6).toFixed(2)}s;--t:${(5.5 + (i % 4) * .5).toFixed(1)}s;--a:-4px"><div class="mini" style="--c:${c}"><h4>${esc(s.n)}</h4><p class="mk">${esc(s.k || s.d || '설명 없음')}</p>${s.k && s.d ? `<p class="me" title="${esc(s.d)}">${esc(s.d)}</p>` : ''}<div class="row"><button class="btn add" data-add="${esc(k)}">담기</button><button class="btn now" data-now="${esc(k)}">바로 설치</button></div></div></div>`; }).join('')}</div>
    ${L.length > subN ? `<button class="btn ghost more" id="subMore">${(L.length - subN).toLocaleString()}개 더 보기</button>` : ''}
-   ${it.more ? `<p class="note">전체 목록이 너무 길어 ${it.sub.length}개만 표시합니다. 나머지는 GitHub에서 확인하세요.</p>` : ''}`;
+   ${it.more && it.sub.length ? `<p class="note">전체 목록이 너무 길어 ${it.sub.length}개만 표시합니다. 나머지는 GitHub에서 확인하세요.</p>` : ''}`;
   syncCart();
 }
 
@@ -358,7 +381,54 @@ $('#dockGo').onclick = $('#cartGo').onclick = () => { const E = [...cart.values(
 $('#cartClr').onclick = () => { cart.clear(); saveCart(); syncCart(); };
 $('#home').onclick = e => { e.preventDefault(); st.cat = '전체'; st.tags.clear(); st.q = ''; st.type = 'all'; st.unit = 'repo'; st.page = 1; $('#q').value = ''; draw(); scrollTo({ top: 0, behavior: 'smooth' }); };
 addEventListener('hashchange', () => { const id = location.hash.slice(1); if (BY[id]) openDetail(id); });
-wob('#grid .card', 1.035); wob('.mini', 1.04); wob('#grid .scard', 1.04);
+wob('.mini', 1.04); wob('#grid .scard', 1.04);
+/* ---------- 카드 뒤집기 + 물결처럼 밀려나는 이웃 ---------- */
+const HOVER = matchMedia('(hover: hover)').matches;
+let flipT = 0, curCard = null;
+function wave(card) {
+  const g = $('#grid'), cws = [...g.querySelectorAll(':scope > .cw')], me = card ? card.closest('.cw') : null;
+  if (!me) { cws.forEach((w, i) => { const p = w.firstElementChild; p.style.setProperty('--wd', (i % 6) * 25 + 'ms'); p.style.setProperty('--px', '0px'); p.style.setProperty('--py', '0px'); p.style.setProperty('--ps', '1'); }); return; }
+  const top = me.offsetTop, left = me.offsetLeft, W = me.offsetWidth, H = me.offsetHeight;
+  for (const w of cws) {
+    const p = w.firstElementChild;
+    if (w === me) { p.style.setProperty('--wd', '0ms'); p.style.setProperty('--ps', '1.06'); p.style.setProperty('--px', '0px'); p.style.setProperty('--py', '0px'); continue; }
+    const dc = Math.round((w.offsetLeft - left) / W), dr = Math.round((w.offsetTop - top) / H), dist = Math.abs(dc) + Math.abs(dr);
+    if (dist > 4 || Math.abs(dr) > 1) { p.style.setProperty('--px', '0px'); p.style.setProperty('--py', '0px'); p.style.setProperty('--ps', '1'); continue; }
+    const f = Math.exp(-(dist - 1) * .55);
+    p.style.setProperty('--wd', dist * 55 + 'ms');
+    p.style.setProperty('--px', (dr === 0 ? Math.sign(dc) * 22 * f : Math.sign(dc) * 6 * f).toFixed(1) + 'px');
+    p.style.setProperty('--py', (dr === 0 ? 0 : Math.sign(dr) * 12 * f).toFixed(1) + 'px');
+    p.style.setProperty('--ps', (1 - .025 * f).toFixed(3));
+  }
+}
+if (HOVER && !RM) {
+  document.addEventListener('pointerover', e => {
+    const c = e.target.closest('#grid .card'); if (!c || c === curCard) return;
+    clearTimeout(flipT); if (curCard) curCard.classList.remove('on');
+    curCard = c; c.classList.add('on'); wave(c);
+  });
+  document.addEventListener('pointerout', e => {
+    const c = e.target.closest('#grid .card'); if (!c || c.contains(e.relatedTarget)) return;
+    flipT = setTimeout(() => { if (curCard === c) { c.classList.remove('on'); curCard = null; wave(null); } }, 60);
+  });
+}
+/* ---------- 버튼: 젤리 + 옆 버튼 물방울 출렁 + 클릭 물결 ---------- */
+const JELLY = '.btn,.pill,.tag,.seg,.unit button,.sort button,.cartbtn,.dock button,.tagmore,.clearf,.cp,.itabs button,.x,.logo';
+document.addEventListener('pointerover', e => {
+  const b = e.target.closest(JELLY); if (!b || RM || b.contains(e.relatedTarget) || b.disabled) return;
+  b.classList.remove('jelly'); void b.offsetWidth; b.classList.add('jelly');
+  const bar = b.parentElement; if (!bar || !bar.matches('#cats,#tags,#types,#sort,#unit,.itabs')) return;
+  const sib = [...bar.children], i = sib.indexOf(b);
+  sib.forEach((s, j) => { const d = Math.abs(j - i); if (!d || d > 4) return; s.style.setProperty('--bd', d * 50 + 'ms'); s.style.setProperty('--bh', (-5 * Math.exp(-(d - 1) * .5)).toFixed(1) + 'px'); s.classList.remove('bob'); void s.offsetWidth; s.classList.add('bob'); });
+});
+document.addEventListener('animationend', e => { if (e.animationName === 'jelly') e.target.classList.remove('jelly'); if (e.animationName === 'bobw') e.target.classList.remove('bob'); });
+document.addEventListener('pointerdown', e => {
+  const b = e.target.closest(JELLY); if (!b || RM) return;
+  const r = b.getBoundingClientRect(), s = document.createElement('i'), z = Math.max(r.width, r.height) * 2.2;
+  s.className = 'rip'; s.style.cssText = `width:${z}px;height:${z}px;left:${e.clientX - r.left - z / 2}px;top:${e.clientY - r.top - z / 2}px`;
+  if (getComputedStyle(b).position === 'static') b.style.position = 'relative';
+  b.style.overflow = 'hidden'; b.append(s); setTimeout(() => s.remove(), 650);
+});
 
 /* ---------- boot ---------- */
 (async () => {
