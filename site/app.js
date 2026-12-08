@@ -139,6 +139,28 @@ function wob(sel, scale) {
   document.addEventListener('pointerout', e => { const el = e.target.closest(sel); if (!el || el.contains(e.relatedTarget)) return; const s = sp(el); s.hot = 0; s.tx = s.ty = 0; s.ts = 1; s.vk += (s.ry > 0 ? -1 : 1) * 2.2; kick(); });
 }
 
+
+/* ---------- program guides (toggle) ---------- */
+const TUBE = '<span class="tube" aria-hidden="true"><svg viewBox="0 0 28 28"><use href="#tubeIco"/></svg><i></i></span>';
+const OSN = { mac: 'macOS', win: 'Windows', lin: 'Linux', all: '모든 OS' };
+const codeRow = (label, c) => c.startsWith('§') ? `<div class="gr"><em>${esc(label)}</em><p>${esc(c.slice(1).trim())}</p></div>` : `<div class="gr"><em>${esc(label)}</em><code>${esc(c)}</code><button class="cp" data-cp="${esc(c)}">복사</button></div>`;
+function guideBody(k) {
+  const G = window.GUIDES[k]; if (!G) return '';
+  const os = ['mac', 'win', 'lin', 'all'].filter(o => G[o]);
+  return `<div class="gd"><p class="gl">① 깔려 있는지 확인</p>${codeRow('터미널', G.chk)}<p class="gh">버전 번호가 나오면 설치된 것이고, “command not found”나 “인식할 수 없는” 오류가 나오면 아래로 설치하세요.</p>
+    <p class="gl">② 없으면 설치</p>${G.txt ? `<p class="gh">${esc(G.txt)}</p>` : ''}${os.map(o => codeRow(OSN[o], G[o])).join('')}
+    ${G.tip ? `<p class="gh tip">${esc(G.tip)}</p>` : ''}${G.url ? `<a class="gu" href="${esc(G.url)}" target="_blank" rel="noopener">공식 안내 ↗</a>` : ''}</div>`;
+}
+function progRow(r, who) {
+  const isSkillRef = r.ref && BY[r.ref] && BY[r.ref].k !== 'tool';
+  const k = isSkillRef ? null : window.guideKey(r.n, r.cmd);
+  const name = r.ref && BY[r.ref] ? `<button class="lnk" data-open="${esc(r.ref)}">${esc(r.n)} →</button>` : `<b>${esc(r.n)}</b>`;
+  const why = `<span>${esc(who || r.why || '')}</span>`;
+  if (!k || !window.GUIDES[k]) return `<li class="plain">${name}${why}</li>`;
+  return `<li><details class="tg"><summary>${TUBE}<span class="sm">${name}${why}</span><small>확인·설치 방법</small></summary>${guideBody(k)}</details></li>`;
+}
+function progBox(cls, title, rows) { return rows.length ? `<div class="${cls}"><h4>${title}</h4><ul>${rows.join('')}</ul></div>` : ''; }
+
 /* ---------- detail ---------- */
 let cur = null, subQ = '', subN = 48;
 function openDetail(id) {
@@ -150,9 +172,9 @@ function openDetail(id) {
      <h2>${esc(it.t)}</h2><p class="lead">${esc(it.d)}</p><ul>${it.f.map(f => `<li>${esc(f)}</li>`).join('')}</ul>
      <div class="chiprow">${it.g.map(g => `<button data-gotag="${esc(g)}">#${esc(g)}</button>`).join('')}</div>
      ${it.note ? `<p class="note">${esc(it.note)}</p>` : ''}${it.x ? `<p class="note">${esc(it.x)}</p>` : ''}
-     ${it.req.length ? `<div class="need"><h4>⚠ 설치 전에 필요해요</h4><ul>${it.req.map(r => `<li><b>${esc(r.n)}</b><span>${esc(r.why)}</span></li>`).join('')}</ul></div>` : ''}
-     ${it.rec.length ? `<div class="pair"><h4>＋ 같이 쓰면 좋아요</h4><ul>${it.rec.map(r => `<li>${r.ref && BY[r.ref] ? `<button data-open="${esc(r.ref)}">${esc(r.n)} →</button>` : `<b>${esc(r.n)}</b>`}<span>${esc(r.why)}</span></li>`).join('')}</ul></div>` : ''}
-     ${it.base.length ? `<p class="note">기본으로 필요: ${it.base.map(esc).join(' · ')}</p>` : ''}
+     ${progBox('need', '⚠ 설치 전에 필요해요', it.req.map(r => progRow(r)))}
+     ${progBox('pair', '＋ 같이 쓰면 좋아요', it.rec.map(r => progRow(r)))}
+     ${progBox('base', '기본 준비물', it.base.map(b => progRow({ n: b, cmd: b === 'git' ? 'git' : 'claude', why: b === 'git' ? '스킬 폴더 내려받기' : '플러그인 설치·실행' })))}
      <div class="dbtns">${it.k === 'official' ? '<span class="note">아래에서 원하는 플러그인을 골라 담으세요.</span>' : installable(it) ? `<button class="btn add" data-add="${it.id}" style="background:var(--panel2)">담기</button><button class="btn now" data-now="${it.id}">바로 설치</button>` : ''}<a class="btn ghost" href="${esc(it.url)}" target="_blank" rel="noopener">GitHub에서 보기 ↗</a></div>
     </div></div>`;
   $('#dsheet').innerHTML = head + `<div class="subs" id="subs"></div>`;
@@ -187,8 +209,12 @@ function openInstall(entries, title) {
   for (const r of entries) { for (const q of r.it.req) checks.push({ cmd: q.cmd, label: q.n, who: r.it.t }); for (const q of r.it.rec) if (!recs.has(q.n)) recs.set(q.n, { ...q, who: r.it.t }); }
   const meta = { date: new Date().toLocaleDateString('sv-SE'), count: entries.length, checks };
   const reqU = [...new Map(checks.map(c => [c.label, c])).values()];
-  const box = (reqU.length ? `<div class="need"><h4>⚠ 이 장바구니에 필요한 프로그램 — 스크립트가 먼저 확인합니다</h4><ul>${reqU.map(c => `<li><b>${esc(c.label)}</b><span>${esc(checks.filter(x => x.label === c.label).map(x => x.who).filter((v, i, s) => s.indexOf(v) === i).join(', '))}</span></li>`).join('')}</ul></div>` : '')
-    + (recs.size ? `<div class="pair"><h4>＋ 같이 쓰면 좋은 것</h4><ul>${[...recs.values()].slice(0, 8).map(q => `<li>${q.ref && BY[q.ref] ? `<button data-open="${esc(q.ref)}">${esc(q.n)} →</button>` : `<b>${esc(q.n)}</b>`}<span>${esc(q.why)}</span></li>`).join('')}</ul></div>` : '');
+  const whoOf = c => checks.filter(x => x.label === c.label).map(x => x.who).filter((v, i, s) => s.indexOf(v) === i).join(', ');
+  const box = `<details class="tg big"${reqU.length ? ' open' : ''}><summary>${TUBE}<span class="sm"><b>필요한 프로그램 확인·설치 방법</b><span>필수 ${reqU.length}개 · 추천 ${recs.size}개 — 스크립트도 시작할 때 자동으로 확인합니다</span></span></summary><div class="tgin">`
+    + progBox('need', '⚠ 필수', reqU.map(c => progRow({ n: c.label, cmd: c.cmd }, whoOf(c))))
+    + progBox('pair', '＋ 같이 쓰면 좋은 것', [...recs.values()].slice(0, 10).map(q => progRow(q)))
+    + progBox('base', '기본 준비물', [progRow({ n: 'Claude Code', cmd: 'claude', why: '플러그인 설치' }), progRow({ n: 'git', cmd: 'git', why: '스킬 폴더 내려받기' })])
+    + `</div></details>`;
   const out = { bash: SkillGen.bash(units, meta), ps: SkillGen.ps(units, meta), slash: SkillGen.slash(units) };
   const steps = { bash: ['macOS·Linux에서 터미널을 엽니다', '아래 스크립트를 복사해 붙여 넣고 Enter', 'Claude Code를 다시 시작합니다'],
     ps: ['Windows에서 PowerShell을 엽니다', '아래 스크립트를 복사해 붙여 넣고 Enter', 'Claude Code를 다시 시작합니다'],
@@ -227,6 +253,7 @@ document.addEventListener('click', e => {
   if (g('stop')) return;
   if (g('add')) { e.stopPropagation(); return toggle(g('add').dataset.add, g('add')); }
   if (g('now')) { e.stopPropagation(); const r = resolve(g('now').dataset.now); return r && openInstall([r], `‘${r.title}’ 바로 설치`); }
+  if (g('cp')) { e.preventDefault(); const v = g('cp').dataset.cp, b = g('cp'); navigator.clipboard?.writeText(v).then(() => { b.textContent = '복사됨'; setTimeout(() => b.textContent = '복사', 1400); }, () => toast('복사가 막혔어요. 명령을 직접 선택해 복사하세요')); return; }
   if (g('rm')) { cart.delete(g('rm').dataset.rm); saveCart(); return syncCart(); }
   if (g('open')) { if ($('#inst').classList.contains('on')) hide('#inst'); return openDetail(g('open').dataset.open); }
   if (g('cat')) { st.cat = g('cat').dataset.cat; drawFilters(); return draw(); }

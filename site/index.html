@@ -5,17 +5,19 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Skill Mart</title>
 <meta name="claude:search" content="Claude 스킬과 플러그인을 쇼핑하듯 둘러보고 장바구니에 담아 한 번에 설치하는 카드형 카탈로그입니다. 카테고리와 태그로 거르고, GitHub 별 개수로 정렬하고, 검색할 수 있습니다. 어두운 배경에 둥둥 떠다니며 흔들리는 큰 카드들이 놓인 쇼핑몰 같은 화면입니다. 스킬 스토어, 플러그인 마켓, 설치 스크립트 생성기.">
-<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/pretendard@1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Nunito:wght@400..900&display=swap">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@kfonts/nanum-square-round@0.2.0/index.css">
 <style>
 /* VOICE: 밤의 쇼핑몰 진열대 — 조용한 검정 위에 색 덩어리 카드가 떠 있다.
    IDEA: uibowl 같은 큐레이션 진열장 + 장바구니. 카드 = 상품 박스, 커버 = 포장.
    PICTURE: 첫 화면 대부분이 떠다니는 카드 그리드. 커버는 카테고리 색 면 + 하위 스킬 이름표가 떠다님.
-   COLOUR/TYPE: #0b0b0d 바탕, 흰 글자, 카테고리별 단색 커버, 장바구니는 라임 #d4ff3a. Pretendard 4단계 크기.
+   COLOUR/TYPE: #0b0b0d 바탕, 흰 글자, 카테고리별 단색 커버, 장바구니는 라임 #d4ff3a. 동글동글한 Nunito + 나눔스퀘어라운드(OFL, 상업 사용 가능).
    LAYOUT: 헤더(검색·장바구니) → 인기 티커 → 필터 → 그리드 → 하단 떠 있는 장바구니 알약. */
 :root{color-scheme:dark;--bg:#0b0b0d;--panel:#16161a;--panel2:#1f1f25;--line:#2a2a31;--ink:#f4f4f6;--mute:#9a9aa6;--lime:#d4ff3a;--red:#ff5a5a;--r:22px}
 *{box-sizing:border-box;min-width:0}
 html{scroll-padding-top:150px}
-body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Pretendard Variable",Pretendard,system-ui,-apple-system,"Apple SD Gothic Neo","Malgun Gothic",sans-serif;overflow-x:clip;-webkit-font-smoothing:antialiased}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 "Nunito","나눔스퀘어라운드","NanumSquareRound",system-ui,-apple-system,"Apple SD Gothic Neo","Malgun Gothic",sans-serif;overflow-x:clip;-webkit-font-smoothing:antialiased}
 button,input,select{font:inherit;color:inherit}
 button{cursor:pointer;border:0;background:none}
 :focus-visible{outline:2px solid var(--lime);outline-offset:2px;border-radius:10px}
@@ -64,7 +66,7 @@ a{color:inherit}
 
 <style>
 .head{display:flex;align-items:end;justify-content:space-between;gap:16px;flex-wrap:wrap;margin:34px 0 14px}
-.head h1{font-size:clamp(28px,4vw,40px);line-height:1.05;margin:0;letter-spacing:-.035em;text-wrap:balance}
+.head h1{font-size:clamp(28px,4vw,40px);line-height:1.05;margin:0;letter-spacing:-.015em;text-wrap:balance}
 .head p{margin:8px 0 0;color:var(--mute);font-size:15px}
 .cats,.tags{display:flex;gap:8px;overflow-x:auto;padding:4px 2px 8px;scrollbar-width:none}
 .cats::-webkit-scrollbar,.tags::-webkit-scrollbar{display:none}
@@ -112,7 +114,7 @@ a{color:inherit}
 .cover::before{content:"";position:absolute;inset:-30%;background:radial-gradient(closest-side at var(--lx,70%) var(--ly,20%),rgba(255,255,255,.45),transparent 70%);z-index:-1;transition:opacity .3s}
 .cover::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,transparent 45%,rgba(0,0,0,.28));z-index:-1}
 .cover.tool{background:repeating-linear-gradient(135deg,#25252b 0 14px,#202026 14px 28px)}
-.glyph{position:absolute;left:18px;bottom:16px;font-weight:800;font-size:clamp(38px,5vw,54px);line-height:.9;letter-spacing:-.05em;color:var(--gi,#111);mix-blend-mode:normal;max-width:70%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.glyph{position:absolute;left:18px;bottom:16px;font-weight:800;font-size:clamp(38px,5vw,54px);line-height:.9;letter-spacing:-.02em;color:var(--gi,#111);mix-blend-mode:normal;max-width:70%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .cover.tool .glyph{color:#5c5c66}
 .starb{position:absolute;left:14px;top:14px;display:flex;align-items:center;gap:5px;height:28px;padding:0 10px;border-radius:999px;background:rgba(10,10,12,.78);color:#fff;font-size:13px;font-weight:700}
 .starb svg{color:#ffd23f}
@@ -174,7 +176,7 @@ footer p{max-width:70ch;margin:6px 0}
 .x{position:sticky;top:12px;float:right;margin:12px 12px 0 0;width:44px;height:44px;border-radius:50%;background:var(--panel2);font-size:22px;z-index:2}
 .dhero{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,6fr);gap:28px;padding:28px}
 .dhero .cover{aspect-ratio:4/3}
-.dinfo h2{margin:6px 0 6px;font-size:clamp(26px,3.4vw,38px);line-height:1.05;letter-spacing:-.03em;text-wrap:balance}
+.dinfo h2{margin:6px 0 6px;font-size:clamp(26px,3.4vw,38px);line-height:1.12;letter-spacing:-.01em;text-wrap:balance}
 .drepo{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;color:var(--mute);font-size:14px}
 .drepo a{color:var(--ink);font-weight:600;text-decoration:none;border-bottom:1px solid #444}
 .dinfo .lead{font-size:17px;margin:14px 0}
@@ -183,15 +185,42 @@ footer p{max-width:70ch;margin:6px 0}
 .chiprow{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0}
 .chiprow button{height:30px;padding:0 11px;border-radius:999px;background:var(--panel2);font-size:13px;color:#cfcfd6}
 .note{font-size:14px;color:var(--mute);margin:10px 0}
-.need,.pair{margin:12px 0;padding:12px 14px;border-radius:14px}
+.need,.pair,.base{margin:12px 0;padding:10px 12px;border-radius:16px}
 .need{background:rgba(255,225,77,.08);border:1px solid rgba(255,225,77,.28)}
 .pair{background:rgba(212,255,58,.06);border:1px solid rgba(212,255,58,.22)}
-.need h4,.pair h4{margin:0 0 6px;font-size:14px}.need h4{color:#ffe14d}.pair h4{color:var(--lime)}
-.need ul,.pair ul{list-style:none;margin:0;padding:0;display:grid;gap:5px}
-.need li,.pair li{display:flex;flex-wrap:wrap;gap:2px 10px;font-size:14px;line-height:1.45}
-.need li b,.pair li b,.pair li button{font-weight:700;color:var(--ink)}
-.pair li button{padding:0;text-decoration:underline;text-underline-offset:3px;font-size:14px}
-.need li span,.pair li span{color:var(--mute)}
+.base{background:rgba(157,217,255,.05);border:1px solid rgba(157,217,255,.18)}
+.need h4,.pair h4,.base h4{margin:2px 4px 6px;font-size:14px;font-weight:800}.need h4{color:#ffe14d}.pair h4{color:var(--lime)}.base h4{color:#9dd9ff}
+.need ul,.pair ul,.base ul{list-style:none;margin:0;padding:0;display:grid;gap:2px}
+.need li.plain,.pair li.plain,.base li.plain{display:flex;flex-wrap:wrap;gap:2px 10px;font-size:14px;padding:6px 4px 6px 40px}
+.sm{flex:1;display:flex;flex-wrap:wrap;gap:2px 10px;align-items:baseline;font-size:14px;line-height:1.45}
+.sm b,.lnk,li.plain b{font-weight:800;color:var(--ink)}
+.lnk{padding:0;text-decoration:underline;text-underline-offset:3px;font-size:14px}
+.sm span,li.plain span{color:var(--mute)}
+.tg>summary{list-style:none;display:flex;align-items:center;gap:10px;cursor:pointer;padding:6px 4px;border-radius:12px;transition:background .2s}
+.tg>summary::-webkit-details-marker{display:none}
+.tg>summary:hover{background:rgba(255,255,255,.05)}
+.tg>summary small{font-size:12px;color:var(--mute);white-space:nowrap;padding:2px 8px;border-radius:999px;background:rgba(255,255,255,.06)}
+.tube{position:relative;flex:none;width:28px;height:28px;display:grid;place-items:center;animation:float 3.4s ease-in-out infinite}
+.tube svg{width:26px;height:26px;transition:transform .6s cubic-bezier(.34,1.8,.5,1);filter:drop-shadow(0 3px 2px rgba(0,0,0,.35))}
+.tube i{position:absolute;left:2px;right:2px;bottom:-2px;height:5px;border-radius:50%;background:radial-gradient(closest-side,rgba(120,210,255,.6),transparent);animation:ripple 3.4s ease-in-out infinite}
+.tg[open]>summary .tube svg{transform:rotate(90deg)}
+@keyframes float{0%,100%{transform:translateY(0) rotate(0)}30%{transform:translateY(-2.5px) rotate(-6deg)}65%{transform:translateY(1px) rotate(4deg)}}
+@keyframes ripple{30%{transform:scaleX(.62);opacity:.45}65%{transform:scaleX(1.08);opacity:.9}}
+.need .tube{color:#ffd23f}.pair .tube{color:var(--lime)}.base .tube{color:#8fd0ff}.big>summary .tube{color:var(--lime)}
+.gd{margin:4px 0 10px 40px;padding:12px 14px;border-radius:14px;background:#0a0a0c;border:1px solid var(--line);animation:fade .25s}
+.gl{margin:6px 0 6px;font-size:13px;font-weight:800;color:var(--ink)}
+.gh{margin:4px 0 8px;font-size:13px;color:var(--mute);line-height:1.5}.gh.tip{color:#cfe8a0}
+.gr{display:flex;align-items:center;gap:8px;margin:5px 0;flex-wrap:wrap}
+.gr em{font-style:normal;flex:none;width:74px;font-size:12px;font-weight:800;color:var(--mute)}
+.gr code{flex:1;min-width:180px;padding:7px 10px;border-radius:10px;background:#16161b;font:12.5px/1.5 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;color:#cfe;overflow-wrap:anywhere}
+.gr p{flex:1;margin:0;font-size:13px;color:#d6d6dc}
+.cp{flex:none;height:32px;padding:0 12px;border-radius:10px;background:var(--panel2);font-size:12px;font-weight:800}
+.cp:hover{background:#2c2c34}
+.gu{display:inline-block;margin-top:6px;font-size:13px;font-weight:700;color:var(--lime)}
+.big{margin:0 0 16px;padding:8px 10px;border-radius:18px;background:var(--panel);border:1px solid var(--line)}
+.big>summary .sm{flex-direction:column;gap:2px}.big>summary .sm b{font-size:16px}
+.tgin{padding:4px 2px 2px}
+@media(max-width:600px){.gd{margin-left:0}.gr em{width:100%}.tg>summary small{display:none}}
 .dbtns{display:flex;gap:8px;flex-wrap:wrap;margin-top:16px}
 .dbtns .btn{height:48px;padding:0 20px;font-size:15px}
 .subs{padding:6px 28px 34px}
@@ -258,7 +287,14 @@ footer p{max-width:70ch;margin:6px 0}
 </style>
 <div class="ov" id="inst" role="dialog" aria-modal="true" aria-label="설치"><div class="sheet isheet"><button class="x" data-close aria-label="닫기">×</button><div class="ibody" id="ibody"></div></div></div>
 
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs><symbol id="tubeIco" viewBox="0 0 28 28">
+  <polygon points="8.5,7.5 8.5,20.5 19.8,14" fill="none" stroke="currentColor" stroke-width="5.6" stroke-linejoin="round"/>
+  <polygon points="8.5,7.5 8.5,20.5 19.8,14" fill="none" stroke="rgba(0,0,0,.22)" stroke-width=".9" stroke-linejoin="round"/>
+  <polyline points="6.6,13 6.6,8.4 8.8,6.6" fill="none" stroke="#fff" stroke-opacity=".85" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+  <circle cx="18.6" cy="11.9" r=".9" fill="#fff" fill-opacity=".7"/>
+</symbol></defs></svg>
 <script src="gen.js"></script>
+<script src="guides.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

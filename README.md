@@ -1,12 +1,13 @@
 # Skill Mart
 
-Claude 스킬·플러그인을 쇼핑하듯 담아서 한 번에 설치하는 정적 웹사이트입니다. 서버·DB·로그인이 없어서 무료 정적 호스팅에 그대로 올라갑니다.
+Claude 스킬·플러그인을 쇼핑하듯 담아서 한 번에 설치하는 정적 웹사이트입니다. 글꼴은 Nunito + 나눔스퀘어라운드(둘 다 SIL OFL, 상업 사용 가능)를 씁니다. 서버·DB·로그인이 없어서 무료 정적 호스팅에 그대로 올라갑니다.
 
 ```
 site/            ← 배포되는 웹사이트 (이 폴더만 올리면 됨)
   index.html     화면과 스타일
   app.js         카드, 필터, 검색, 장바구니, 흔들림 인터랙션
   gen.js         장바구니 → 설치 스크립트(bash / PowerShell / Claude Code 명령) 생성
+  guides.js      필수·추천 프로그램별 ‘설치 확인 → 설치 방법’ 안내 (macOS·Windows·Linux)
   catalog.json   스킬 카탈로그 (83개 항목, 하위 스킬 1,700여 개)
 tools/update-stars.mjs      GitHub 별 개수 갱신
 .github/workflows/pages.yml GitHub Pages 자동 배포 + 매주 별 개수 갱신
