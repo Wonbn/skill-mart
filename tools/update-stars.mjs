@@ -16,7 +16,7 @@ for (const repo of [...new Set(data.items.map(i => i.repo))]) {
 let n = 0;
 for (const it of data.items) { const x = stars[it.repo]; if (x) { it.s = x.s; it.pu = x.pu; if (x.ar) it.ar = true; else delete it.ar; n++; } }
 if (n) {
-  data.generated = new Date().toISOString().slice(0, 10);
+  data.generated = new Date(Date.now() + 9 * 36e5).toISOString().slice(0, 10); // 한국 시간 기준 날짜
   fs.writeFileSync(file, JSON.stringify(data));
 }
 console.log(`updated ${n}/${data.items.length} items`);
