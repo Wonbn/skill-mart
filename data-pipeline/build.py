@@ -1,0 +1,118 @@
+import json, sys, os, re
+sys.path.insert(0, os.path.dirname(__file__))
+from curate import C, CATS, R, NOTE_EXTRA
+
+D = '/home/claude/data'
+raw = json.load(open(f'{D}/raw.json'))
+stars = json.load(open(f'{D}/stars.json'))
+repos = [l.strip() for l in open(f'{D}/repos.txt') if l.strip()]
+covered = {c['repo'] for c in C}
+missing = [r for r in repos if r not in covered]
+if missing: print('UNCOVERED', missing)
+
+HARD = {'docs','tests','test','testdata','fixtures','vendor','examples','example','legacy','internal','templates','template','i18n','locales','node_modules'}
+SOFT = {'integrations','src','crates','apps','packages','standalone','config','cowork','openclaw','plugins'}
+
+def clean(s, n=190):
+    s = re.sub(r'\s+', ' ', s or '').strip().strip('"\'')
+    return s if len(s) <= n else s[:n-1].rstrip() + '…'
+
+def canonical(repo, under=None):
+    sk = raw[repo]['skills']
+    if under: sk = [s for s in sk if s['path'].startswith(under + '/') or s['path'] == under]
+    def segs(p): return p.split('/') if p not in ('', '.') else []
+    def hard(p): return any(x.startswith('.') or x.lower() in HARD for x in segs(p))
+    def score(p): return (sum(x.lower() in SOFT for x in segs(p)), len(p))
+    good = [s for s in sk if not hard(s['path'])] or sk
+    best = {}
+    for s in good:
+        p = '' if s['path'] == '.' else s['path']
+        base = p.split('/')[-1] if p else repo.split('/')[1]
+        if base not in best or score(p) < score(best[base]['path']):
+            best[base] = dict(path=p, name=base, desc=clean(s['desc']))
+    return sorted(best.values(), key=lambda x: x['name'])
+
+def market(repo):
+    for p in raw[repo]['plugins']:
+        if p['plugins'] and p['file'] == '.claude-plugin/marketplace.json':
+            seen = []; out = []
+            for x in p['plugins']:
+                if x['name'] not in seen: seen.append(x['name']); out.append(x)
+            return p['name'], out
+    return None, []
+
+items = []
+for c in C:
+    repo = c['repo']
+    it = dict(id=c['id'], repo=repo, url=f"https://github.com/{repo}", t=c['t'], k=c['k'], d=c['d'], f=c['f'],
+              g=c['g'], s=stars.get(repo.lower(), 0), src=c.get('src'))
+    k = c['k']; subs = []; inst = None
+    if k == 'official':
+        mk, pl = market(repo)
+        subs = [dict(n=x['name'], d=clean(x['desc'], 160), u=[dict(m='plugin', src=repo, mk=mk, p=[x['name']])]) for x in pl]
+        it['note'] = f"마켓플레이스 '{mk}' · 플러그인 {len(pl)}개"
+    elif k == 'plugin':
+        mk, pl = market(repo)
+        assert mk, repo
+        names = c.get('p') or [x['name'] for x in pl]
+        inst = [dict(m='plugin', src=repo, mk=mk, p=names)]
+        if c.get('subpath'):
+            it['url'] = f"https://github.com/{repo}/tree/HEAD/{c['subpath']}"
+        sk = canonical(repo, c.get('subpath'))
+        subs = [dict(n=s['name'], d=s['desc'], u=[dict(m='copy', repo=repo, path=s['path'], name=s['name'])]) for s in sk]
+        it['note'] = f"플러그인 {', '.join(n + '@' + mk for n in names)}"
+    elif k == 'skills':
+        sk = canonical(repo)
+        inst = [dict(m='copy', repo=repo, path=s['path'], name=s['name']) for s in sk]
+        subs = [dict(n=s['name'], d=s['desc'], u=[u]) for s, u in zip(sk, inst)] if len(sk) > 1 else []
+        if len(sk) == 1 and not it['d']: it['d'] = sk[0]['desc']
+        it['note'] = f"스킬 폴더 {len(sk)}개를 ~/.claude/skills 에 복사"
+    elif k == 'skill':
+        p = c['path']; name = p.split('/')[-1]
+        assert any(s['path'] == p for s in raw[repo]['skills']), p
+        inst = [dict(m='copy', repo=repo, path=p, name=name)]
+        it['url'] = f"https://github.com/{repo}/tree/HEAD/{p}"
+        total = len({s['name'] for s in raw[repo]['skills']})
+        it['note'] = f"{repo} 컬렉션({total:,}개 스킬) 중 1개 · 별은 저장소 기준"
+    elif k == 'tool':
+        if c.get('cmd'): inst = [dict(m='cmd', sh=c['cmd'], label=c['t'])]
+        it['note'] = '스킬이 아닌 앱·도구입니다' + (' · 명령어로 설치' if inst else ' · GitHub 안내에 따라 설치')
+    it['n'] = len(subs) if subs else (len(inst) if inst and k != 'tool' else 0)
+    if k == 'plugin' and not subs: it['n'] = len(inst[0]['p'])
+    CAP = 400
+    if len(subs) > CAP:
+        it['more'] = len(subs) - CAP; subs = subs[:CAP]
+    it['sub'] = subs
+    r = R.get(c['id'], {})
+    it['req'] = [dict(n=a, why=b_, cmd=cm) for a, b_, cm in r.get('req', [])]
+    it['rec'] = [dict(n=a, why=b_, ref=(rf[1:] if rf and rf.startswith('@') else None), url=(rf if rf and rf.startswith('http') else None)) for a, b_, rf in r.get('rec', [])]
+    base = []
+    if k in ('plugin', 'official'): base.append('Claude Code')
+    if inst and any(u['m'] == 'copy' for u in inst) or (subs and subs[0]['u'][0]['m'] == 'copy'): base.append('git')
+    it['base'] = base
+    if c['id'] in NOTE_EXTRA: it['x'] = NOTE_EXTRA[c['id']]
+    post = r.get('post')
+    if post:
+        for u in (inst or []) + [s['u'][0] for s in subs]:
+            if u['m'] == 'copy': u['post'] = post
+    it['u'] = inst
+    items.append(it)
+
+alltags = {}
+for it in items:
+    for g in it['g']: alltags[g] = alltags.get(g, 0) + 1
+sub_tags = sorted([t for t in alltags if t not in CATS], key=lambda t: -alltags[t])
+out = dict(generated='2026-12-08', cats=CATS, tags=sub_tags, items=items)
+os.makedirs('/home/claude/site', exist_ok=True)
+s = json.dumps(out, ensure_ascii=False, separators=(',', ':'))
+open('/home/claude/site/catalog.json', 'w').write(s)
+print(len(items), 'items', len(s)//1024, 'KB', 'subs', sum(len(i['sub']) for i in items))
+print('tags', sub_tags)
+for it in sorted(items, key=lambda x: -x['s'])[:5]: print(it['t'], it['s'], it['n'])
+ids = {i['id'] for i in items}
+for it in items:
+    if it['k'] in ('skills','plugin') and it['n'] == 0: print('ZERO', it['id'])
+    for r_ in it['rec']:
+        if r_['ref'] and r_['ref'] not in ids: print('BADREF', it['id'], r_['ref'])
+for k_ in R:
+    if k_ not in ids: print('BADR', k_)
