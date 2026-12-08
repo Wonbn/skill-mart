@@ -32,6 +32,27 @@ def canonical(repo, under=None):
             best[base] = dict(path=p, name=base, desc=clean(s['desc']))
     return sorted(best.values(), key=lambda x: x['name'])
 
+INFER = [('인스타그램', r'instagram|\big[-_]'), ('유튜브', r'youtube|\byt[-_]'), ('SEO', r'\bseo\b|serp|backlink|sitemap|search console|keyword research'),
+  ('광고', r'\bads?\b|ads-|-ads|ad-|adwords|campaign|ppc|roas|\bcpa\b|bid-'), ('슬라이드', r'slide|deck|pptx|presentation'), ('다이어그램', r'diagram|flowchart|mermaid'),
+  ('3D', r'three\.?js|\b3d\b|webgl'), ('애니메이션', r'animation|motion|remotion'), ('문서', r'docx|\bpdf\b|document|xlsx|spreadsheet'), ('코드품질', r'code review|refactor|lint|\btests?\b|tdd'),
+  ('프론트엔드', r'frontend|front-end|react|tailwind|\bcss\b|next\.?js'), ('UI/UX', r'\bui\b|\bux\b|interface design|usability'), ('음성', r'voice|speech|transcri|\baudio'),
+  ('메모리', r'\bmemory\b'), ('모터', r'\bmotor|\bfoc\b|pmsm|bldc|synrm'), ('제어', r'control loop|\bpid\b|controller|control system'), ('시뮬레이션', r'simulation|\bfea\b|\bcfd\b|ansys|comsol|openfoam|simulink'),
+  ('로보틱스', r'robot|\bros ?2?\b|moveit|nav2'), ('자동화', r'automat|schedul|\bcron\b'), ('웹크롤링', r'scrap|crawl'), ('리버스엔지니어링', r'reverse[- ]engineer'),
+  ('디자인시스템', r'design[- ]system|design tokens'), ('기획', r'\bspec\b|\bprd\b|requirement|brainstorm|roadmap')]
+TAG2CAT = {'인스타그램': '마케팅', '유튜브': '마케팅', 'SEO': '마케팅', '광고': '마케팅', '애니메이션': '영상·콘텐츠', '3D': '디자인', 'UI/UX': '디자인', '디자인시스템': '디자인', '슬라이드': '디자인',
+  '모터': '엔지니어링', '제어': '엔지니어링', '시뮬레이션': '엔지니어링', '로보틱스': '엔지니어링', '음성': '영상·콘텐츠', '문서': '생산성', '프론트엔드': '개발', '코드품질': '개발', '웹크롤링': '리서치'}
+STRONG = {'인스타그램', '유튜브', 'SEO', '모터', '시뮬레이션', '로보틱스', '웹크롤링', '리버스엔지니어링', '디자인시스템', '3D', '다이어그램', '슬라이드'}
+def infer(name, desc, parent):
+    nm = (name.replace('-', ' ').replace('_', ' ') + ' | ' + name).lower(); ds = (desc or '').lower(); out = []
+    for tag, rx in INFER:
+        if tag in parent or tag in out: continue
+        if re.search(rx, nm) or (tag in STRONG and re.search(rx, ds)): out.append(tag)
+    if re.search(r'secur|vulnerab|threat|pentest|exploit', nm) and '보안' not in parent: out.append('보안')
+    for tag in list(out):
+        cat = TAG2CAT.get(tag)
+        if cat and cat not in parent and cat not in out: out.append(cat)
+    return out
+
 def market(repo):
     for p in raw[repo]['plugins']:
         if p['plugins'] and p['file'] == '.claude-plugin/marketplace.json':
@@ -44,6 +65,7 @@ def market(repo):
 items = []
 for c in C:
     repo = c['repo']
+    c = dict(c, g=[x for x in c['g'] if x != '앱·도구'])
     it = dict(id=c['id'], repo=repo, url=f"https://github.com/{repo}", t=c['t'], k=c['k'], d=c['d'], f=c['f'],
               g=c['g'], s=stars.get(repo.lower(), 0), src=c.get('src'))
     k = c['k']; subs = []; inst = None
@@ -79,6 +101,9 @@ for c in C:
         it['note'] = '스킬이 아닌 앱·도구입니다' + (' · 명령어로 설치' if inst else ' · GitHub 안내에 따라 설치')
     it['n'] = len(subs) if subs else (len(inst) if inst and k != 'tool' else 0)
     if k == 'plugin' and not subs: it['n'] = len(inst[0]['p'])
+    for s in subs:
+        tg = infer(s['n'], s.get('d', ''), it['g'])
+        if tg: s['tg'] = tg
     CAP = 400
     if len(subs) > CAP:
         it['more'] = len(subs) - CAP; subs = subs[:CAP]
@@ -100,7 +125,7 @@ for c in C:
 
 alltags = {}
 for it in items:
-    for g in it['g']: alltags[g] = alltags.get(g, 0) + 1
+    for g in it['g'] + [t for s in it['sub'] for t in s.get('tg', [])]: alltags[g] = alltags.get(g, 0) + 1
 sub_tags = sorted([t for t in alltags if t not in CATS], key=lambda t: -alltags[t])
 out = dict(generated='2026-12-08', cats=CATS, tags=sub_tags, items=items)
 os.makedirs('/home/claude/site', exist_ok=True)
@@ -110,6 +135,8 @@ print(len(items), 'items', len(s)//1024, 'KB', 'subs', sum(len(i['sub']) for i i
 print('tags', sub_tags)
 for it in sorted(items, key=lambda x: -x['s'])[:5]: print(it['t'], it['s'], it['n'])
 ids = {i['id'] for i in items}
+for it in items:
+    if not any(g in CATS for g in it['g']): print('NOCAT', it['id'])
 for it in items:
     if it['k'] in ('skills','plugin') and it['n'] == 0: print('ZERO', it['id'])
     for r_ in it['rec']:

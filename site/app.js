@@ -14,14 +14,17 @@ const CC = { '개발': [['#3d7bff', '#fff'], ['#2a5cff', '#fff'], ['#5aa2ff', '#
   '보안': [['#ff5a5a', '#1f0505'], ['#ff7d7d', '#1f0505']], '앱·도구': [['#2a2a31', '#bbb']] };
 const EN = { '모터': 'motor', '제어': 'control', '시뮬레이션': 'simulation', '엔지니어링': 'engineering', '디자인': 'design', '마케팅': 'marketing', '영상·콘텐츠': 'video', '인스타그램': 'instagram', '유튜브': 'youtube', '보안': 'security', '토큰·비용절감': 'token cost', '메모리': 'memory', '슬라이드': 'slides', '다이어그램': 'diagram', '음성': 'voice speech', '리서치': 'research', '로보틱스': 'robotics', '광고': 'ads', '문서': 'docs document' };
 const KIND = { plugin: '플러그인', skills: '스킬 묶음', skill: '단일 스킬', official: '공식 디렉터리', tool: '앱·도구' };
-const st = { cat: '전체', tags: new Set(), sort: 'stars', q: '', only: false };
-let D, BY = {}, cart = new Map();
+const st = { cat: '전체', tags: new Set(), sort: 'stars', q: '', only: false, type: 'all', unit: 'repo', page: 1, tagsOpen: false };
+let D, BY = {}, FL = [], cart = new Map();
+const TYPES = [['all', '전체'], ['plugin', '플러그인'], ['skill', '스킬'], ['tool', '앱·도구']];
+const typeOf = it => (it.k === 'plugin' || it.k === 'official') ? 'plugin' : it.k === 'tool' ? 'tool' : 'skill';
+const PAGE = 60;
 
 const fmt = n => n >= 1e5 ? Math.round(n / 1e3) + 'k' : n >= 1e3 ? (n / 1e3).toFixed(1).replace(/\.0$/, '') + 'k' : String(n);
 const starSvg = '<svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor"><path d="m12 2.8 2.8 5.9 6.4.8-4.7 4.4 1.2 6.4L12 17.2l-5.7 3.1 1.2-6.4L2.8 9.5l6.4-.8z"/></svg>';
-const prim = it => it.k === 'tool' ? '앱·도구' : (D.cats.find(c => it.g.includes(c)) || '개발');
+const prim = it => D.cats.find(c => it.g.includes(c)) || '개발';
 const hash = t => [...t].reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 7);
-const col = it => { const p = CC[prim(it)] || CC['개발']; return p[hash(it.id) % p.length]; };
+const col = it => { if (it.k === 'tool') return CC['앱·도구'][0]; const p = CC[prim(it)] || CC['개발']; return p[hash(it.id) % p.length]; };
 const glyph = t => { const w = t.replace(/[^\p{L}\p{N} ]/gu, ' ').trim().split(/\s+/); if (/^[A-Z0-9]{2,4}$/.test(w[0])) return w[0]; return /[가-힣]/.test(w[0]?.[0]) ? w[0][0] : (w.length > 1 ? w[0][0] + w[1][0] : w[0].slice(0, 2)).toUpperCase(); };
 const installable = it => !!(it.u && it.u.length);
 const toast = (m) => { const t = $('#toast'); t.textContent = m; t.classList.add('on'); clearTimeout(toast.h); toast.h = setTimeout(() => t.classList.remove('on'), 2200); };
@@ -54,30 +57,60 @@ function fly(from) {
 }
 
 /* ---------- filters ---------- */
+const words = () => st.q.split(/\s+/).filter(Boolean);
+const tagHay = g => g.join(' ') + ' ' + g.map(x => EN[x] || '').join(' ');
+// 공통 판정: e = {g, ty}
+const passCat = e => st.cat === '전체' || e.g.includes(st.cat);
+const passTags = e => [...st.tags].every(t => e.g.includes(t));
+const passType = e => st.type === 'all' || e.ty === st.type;
 function matches(it) {
+  const e = { g: it.g, ty: typeOf(it) };
   if (st.only && !installable(it) && it.k !== 'official') return false;
-  if (st.cat !== '전체' && !(st.cat === '앱·도구' ? it.k === 'tool' : it.g.includes(st.cat))) return false;
-  for (const t of st.tags) if (!it.g.includes(t)) return false;
+  if (!passType(e) || !passCat(e) || !passTags(e)) return false;
+  it._hit = null;
   if (!st.q) return true;
-  const q = st.q; it._hit = null;
-  const hay = [it.t, it.d, it.repo, it.g.join(' '), it.g.map(g => EN[g] || '').join(' '), it.f.join(' '), KIND[it.k]].join(' ').toLowerCase();
-  if (q.split(/\s+/).every(w => hay.includes(w))) return true;
-  const h = it.sub.filter(s => q.split(/\s+/).every(w => (s.n + ' ' + s.d).toLowerCase().includes(w)));
+  const hay = [it.t, it.d, it.repo, tagHay(it.g), it.f.join(' '), KIND[it.k]].join(' ').toLowerCase();
+  if (words().every(w => hay.includes(w))) return true;
+  const h = it.sub.filter(s => words().every(w => (s.n + ' ' + s.d).toLowerCase().includes(w)));
   if (h.length) { it._hit = h.slice(0, 3).map(s => s.n).join(', ') + (h.length > 3 ? ` 외 ${h.length - 3}` : ''); return true; }
   return false;
 }
-function list() {
-  const L = D.items.filter(matches);
-  const by = { stars: (a, b) => b.s - a.s, skills: (a, b) => b.n - a.n || b.s - a.s, name: (a, b) => a.t.localeCompare(b.t, 'ko'), pick: (a, b) => a._i - b._i };
-  return L.sort(by[st.sort]);
+function buildFlat() {
+  FL = [];
+  for (const it of D.items) {
+    if (it.k === 'tool') continue;
+    if (it.k === 'skill' || (it.k === 'skills' && !it.sub.length)) FL.push({ key: it.id, n: it.t, d: it.d, it, ty: 'skill', g: it.g });
+    for (const s of it.sub) FL.push({ key: it.id + '::' + s.n, n: s.n, d: s.d || '', it, ty: it.k === 'official' ? 'plugin' : 'skill', g: s.tg ? [...it.g, ...s.tg] : it.g });
+  }
+}
+function matchesFlat(e) {
+  if (!passType(e) || !passCat(e) || !passTags(e)) return false;
+  if (!st.q) return true;
+  const hay = (e.n + ' ' + e.d + ' ' + e.it.t + ' ' + tagHay(e.g)).toLowerCase();
+  return words().every(w => hay.includes(w));
+}
+const SORTS = { stars: (a, b) => b.s - a.s, recent: (a, b) => (b.pu || '').localeCompare(a.pu || '') || b.s - a.s, skills: (a, b) => b.n - a.n || b.s - a.s, name: (a, b) => a.t.localeCompare(b.t, 'ko'), pick: (a, b) => a._i - b._i };
+function list() { return D.items.filter(matches).sort(SORTS[st.sort]); }
+function listFlat() {
+  const by = { stars: (a, b) => b.it.s - a.it.s || a.n.localeCompare(b.n), recent: (a, b) => (b.it.pu || '').localeCompare(a.it.pu || '') || b.it.s - a.it.s, skills: (a, b) => b.it.s - a.it.s, name: (a, b) => a.n.localeCompare(b.n, 'ko'), pick: (a, b) => a.it._i - b.it._i };
+  return FL.filter(matchesFlat).sort(by[st.sort]);
 }
 function drawFilters() {
-  const pool = D.items.filter(it => [...st.tags].every(t => it.g.includes(t)));
-  const cnt = c => c === '전체' ? pool.length : pool.filter(it => c === '앱·도구' ? it.k === 'tool' : it.g.includes(c)).length;
-  $('#cats').innerHTML = ['전체', ...D.cats].map(c => `<button class="pill" data-cat="${esc(c)}" aria-pressed="${st.cat === c}" style="--c:${c === '전체' ? '#fff' : CC[c][0][0]}">${c === '전체' ? '' : '<i></i>'}${esc(c)} <small>${cnt(c)}</small></button>`).join('');
-  const inCat = D.items.filter(it => st.cat === '전체' || (st.cat === '앱·도구' ? it.k === 'tool' : it.g.includes(st.cat)));
-  const tc = t => inCat.filter(it => it.g.includes(t)).length;
-  $('#tags').innerHTML = D.tags.filter(t => tc(t) || st.tags.has(t)).map(t => `<button class="tag" data-tag="${esc(t)}" aria-pressed="${st.tags.has(t)}">#${esc(t)} ${tc(t)}</button>`).join('');
+  const single = st.unit === 'single';
+  const base = single ? FL.map(e => ({ g: e.g, ty: e.ty })) : D.items.map(it => ({ g: it.g, ty: typeOf(it) }));
+  const tc = t => t === 'all' ? base.filter(e => passCat(e) && passTags(e)).length : base.filter(e => e.ty === t && passCat(e) && passTags(e)).length;
+  $('#types').innerHTML = TYPES.map(([k, l]) => { const n = tc(k), off = single && k === 'tool'; return `<button class="seg" data-type="${k}" aria-pressed="${st.type === k}"${off ? ' disabled title="앱·도구에는 낱개 스킬이 없어요"' : ''}>${l} <small>${off ? '–' : n.toLocaleString()}</small></button>`; }).join('');
+  document.querySelectorAll('#unit button').forEach(b => b.setAttribute('aria-pressed', b.dataset.unit === st.unit));
+  const pool = base.filter(e => passType(e) && passTags(e));
+  const cc = c => c === '전체' ? pool.length : pool.filter(e => e.g.includes(c)).length;
+  $('#cats').innerHTML = ['전체', ...D.cats].map(c => `<button class="pill" data-cat="${esc(c)}" aria-pressed="${st.cat === c}" style="--c:${c === '전체' ? '#fff' : CC[c][0][0]}">${c === '전체' ? '' : '<i></i>'}${esc(c)} <small>${cc(c).toLocaleString()}</small></button>`).join('');
+  const inCat = base.filter(e => passType(e) && passCat(e));
+  const tg = t => inCat.filter(e => e.g.includes(t)).length;
+  const T = D.tags.filter(t => tg(t) || st.tags.has(t)).sort((x, y) => (st.tags.has(y) - st.tags.has(x)) || tg(y) - tg(x));
+  $('#tags').innerHTML = T.map(t => `<button class="tag" data-tag="${esc(t)}" aria-pressed="${st.tags.has(t)}">#${esc(t)} <small>${tg(t).toLocaleString()}</small></button>`).join('');
+  $('#tags').classList.toggle('open', st.tagsOpen);
+  requestAnimationFrame(() => { const el = $('#tags'); const over = el.scrollHeight > 86; el.classList.toggle('over', over); $('#tagMore').hidden = !over && !st.tagsOpen; $('#tagMore').querySelector('b').textContent = st.tagsOpen ? '태그 접기' : `태그 ${T.length}개 모두 보기`; $('#tagMore').setAttribute('aria-expanded', st.tagsOpen); });
+  $('#clearF').hidden = !(st.cat !== '전체' || st.tags.size || st.type !== 'all' || st.q);
 }
 
 /* ---------- cards ---------- */
@@ -97,17 +130,40 @@ function actHTML(it, cls = '') {
 }
 function cardHTML(it, i) {
   const [c, gi] = col(it);
-  const sub = it.k === 'official' ? `플러그인 ${it.n}개` : it.k === 'tool' ? '스킬 아님' : it.n > 1 ? `스킬 ${it.n}개` : '스킬 1개';
+  const sub = it.k === 'official' ? `플러그인 ${it.n}개` : it.n > 1 ? `스킬 ${it.n}개` : '스킬 1개';
   return `<article class="cw" style="--d:${(-(i * 1.37) % 7).toFixed(2)}s;--t:${(6 + (i % 5) * .6).toFixed(1)}s;--a:${-5 - (i % 4) * 1.5}px">
    <div class="card" data-id="${it.id}" tabindex="0" role="button" aria-label="${esc(it.t)} 상세 보기">${coverHTML(it)}
     <div class="meta"><div class="ic${it.k === 'tool' ? ' tool' : ''}" style="--c:${c};--gi:${gi}">${esc(glyph(it.t)[0])}</div>
-     <div><h3>${esc(it.t)}</h3><p>${esc(prim(it))} · ${sub} · ${esc(it.repo.split('/')[0])}</p></div></div>
+     <div><h3>${esc(it.t)}</h3><p>${it.k === 'tool' ? '앱·도구' : esc(prim(it)) + ' · ' + sub} · ${esc(it.repo.split('/')[0])}</p></div></div>
     ${it._hit ? `<div class="hit">하위 스킬 일치: ${esc(it._hit)}</div>` : ''}</div></article>`;
 }
+function singleHTML(e, i) {
+  const [c, gi] = col(e.it), ex = e.g.filter(t => !D.cats.includes(t)).slice(0, 3);
+  return `<article class="cw" style="--d:${(-(i * 1.1) % 6).toFixed(2)}s;--t:${(5.6 + (i % 4) * .5).toFixed(1)}s;--a:-4px">
+   <div class="scard" data-single="${esc(e.key)}" tabindex="0" role="button" style="--c:${c};--gi:${gi}" aria-label="${esc(e.n)} 자세히 보기">
+    <div class="sh2"><span class="sdot"></span><span class="sk">${e.ty === 'plugin' ? '플러그인' : '스킬'}</span><span class="ss">${starSvg}${fmt(e.it.s)}</span></div>
+    <h3>${esc(e.n)}</h3><p class="from">${esc(e.it.t)}${e.key === e.it.id ? '' : ' 안의 ' + (e.ty === 'plugin' ? '플러그인' : '스킬')}</p>
+    <p class="sd">${esc(e.d || '설명 없음')}</p>
+    <div class="stg">${ex.map(t => `<span>#${esc(t)}</span>`).join('')}</div>
+    <div class="row"><button class="btn add" data-add="${esc(e.key)}">담기</button><button class="btn now" data-now="${esc(e.key)}">바로 설치</button></div>
+   </div></article>`;
+}
 function draw() {
-  const L = list();
-  $('#count').textContent = `${D.items.length}개 중 ${L.length}개`;
-  $('#grid').innerHTML = L.length ? L.map(cardHTML).join('') : `<div class="empty"><b>조건에 맞는 스킬이 없어요</b>검색어나 태그를 줄여 보세요.</div>`;
+  drawFilters();
+  const g = $('#grid');
+  if (st.unit === 'single') {
+    const L = listFlat(), show = L.slice(0, st.page * PAGE);
+    $('#count').textContent = `낱개 ${FL.length.toLocaleString()}개 중 ${L.length.toLocaleString()}개`;
+    g.classList.add('singles');
+    g.innerHTML = L.length ? show.map(singleHTML).join('') + (L.length > show.length ? `<button class="btn ghost more" id="flatMore">${(L.length - show.length).toLocaleString()}개 더 보기</button>` : '') : `<div class="empty"><b>조건에 맞는 낱개 스킬이 없어요</b>검색어나 태그를 줄여 보세요.</div>`;
+  } else {
+    const L = list();
+    $('#count').textContent = `${D.items.length}개 중 ${L.length}개`;
+    g.classList.remove('singles');
+    const fl = st.q ? FL.filter(matchesFlat).length : 0;
+    g.innerHTML = (fl ? `<div class="hint">낱개 스킬 <b>${fl.toLocaleString()}개</b>도 검색어와 맞아요 <button class="btn ghost" data-unit="single">낱개로 보기 →</button></div>` : '')
+      + (L.length ? L.map(cardHTML).join('') : `<div class="empty"><b>조건에 맞는 항목이 없어요</b>검색어나 태그를 줄여 보세요.</div>`);
+  }
   syncCart();
 }
 function ticker() {
@@ -161,14 +217,29 @@ function progRow(r, who) {
 }
 function progBox(cls, title, rows) { return rows.length ? `<div class="${cls}"><h4>${title}</h4><ul>${rows.join('')}</ul></div>` : ''; }
 
+/* ---------- live GitHub info (상세를 열 때 1회, 1시간 캐시) ---------- */
+const ago = d => { const n = Math.floor((Date.now() - new Date(d)) / 864e5); return n <= 0 ? '오늘' : n < 30 ? n + '일 전' : n < 365 ? Math.floor(n / 30) + '개월 전' : Math.floor(n / 365) + '년 전'; };
+async function live(it) {
+  if (/claude\.(ai|site)|claudeusercontent/.test(location.hostname)) return;
+  const k = 'gh:' + it.repo; let j = null;
+  try { const c = JSON.parse(sessionStorage.getItem(k) || 'null'); if (c && Date.now() - c.t < 36e5) j = c.j; } catch (e) {}
+  if (!j) {
+    try { const r = await fetch('https://api.github.com/repos/' + it.repo, { headers: { Accept: 'application/vnd.github+json' } }); if (!r.ok) return; const x = await r.json(); j = { s: x.stargazers_count, pu: x.pushed_at, ar: x.archived }; try { sessionStorage.setItem(k, JSON.stringify({ t: Date.now(), j })); } catch (e) {} } catch (e) { return; }
+  }
+  it.s = j.s; it.pu = j.pu; if (cur !== it) return;
+  const s = $('#dstar'), p = $('#dpush');
+  if (s) { s.textContent = '★ ' + j.s.toLocaleString(); s.title = '방금 GitHub에서 받은 값'; s.classList.add('livev'); }
+  if (p) p.textContent = (j.ar ? '보관됨(archived) · ' : '') + '최근 커밋 ' + ago(j.pu);
+}
+
 /* ---------- detail ---------- */
 let cur = null, subQ = '', subN = 48;
-function openDetail(id) {
-  const it = BY[id]; if (!it) return; cur = it; subQ = ''; subN = 48;
+function openDetail(id, q) {
+  const it = BY[id]; if (!it) return; cur = it; subQ = q || ''; subN = 48;
   const [c] = col(it);
   const head = `<button class="x" data-close aria-label="닫기">×</button>
    <div class="dhero"><div class="card" style="cursor:default">${coverHTML(it, true)}</div>
-    <div class="dinfo"><div class="drepo"><span style="color:${it.k === 'tool' ? '#bbb' : c};font-weight:700">${KIND[it.k]}</span><a href="${esc(it.url)}" target="_blank" rel="noopener">${esc(it.repo)} ↗</a><span>★ ${it.s.toLocaleString()}</span>${it.src ? `<span>출처 링크: ${esc(it.src)}</span>` : ''}</div>
+    <div class="dinfo"><div class="drepo"><span style="color:${it.k === 'tool' ? '#bbb' : c};font-weight:700">${KIND[it.k]}</span><a href="${esc(it.url)}" target="_blank" rel="noopener">${esc(it.repo)} ↗</a><span id="dstar">★ ${it.s.toLocaleString()}</span><span id="dpush">${it.pu ? '최근 커밋 ' + ago(it.pu) : ''}</span>${it.src ? `<span>출처 링크: ${esc(it.src)}</span>` : ''}</div>
      <h2>${esc(it.t)}</h2><p class="lead">${esc(it.d)}</p><ul>${it.f.map(f => `<li>${esc(f)}</li>`).join('')}</ul>
      <div class="chiprow">${it.g.map(g => `<button data-gotag="${esc(g)}">#${esc(g)}</button>`).join('')}</div>
      ${it.note ? `<p class="note">${esc(it.note)}</p>` : ''}${it.x ? `<p class="note">${esc(it.x)}</p>` : ''}
@@ -178,7 +249,8 @@ function openDetail(id) {
      <div class="dbtns">${it.k === 'official' ? '<span class="note">아래에서 원하는 플러그인을 골라 담으세요.</span>' : installable(it) ? `<button class="btn add" data-add="${it.id}" style="background:var(--panel2)">담기</button><button class="btn now" data-now="${it.id}">바로 설치</button>` : ''}<a class="btn ghost" href="${esc(it.url)}" target="_blank" rel="noopener">GitHub에서 보기 ↗</a></div>
     </div></div>`;
   $('#dsheet').innerHTML = head + `<div class="subs" id="subs"></div>`;
-  drawSubs(); show('#detail');
+  drawSubs(); show('#detail'); live(it);
+  if (q) setTimeout(() => $('#subs')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 120);
   try { history.replaceState(null, '', '#' + id); } catch (e) {}
 }
 function drawSubs() {
@@ -256,9 +328,15 @@ document.addEventListener('click', e => {
   if (g('cp')) { e.preventDefault(); const v = g('cp').dataset.cp, b = g('cp'); navigator.clipboard?.writeText(v).then(() => { b.textContent = '복사됨'; setTimeout(() => b.textContent = '복사', 1400); }, () => toast('복사가 막혔어요. 명령을 직접 선택해 복사하세요')); return; }
   if (g('rm')) { cart.delete(g('rm').dataset.rm); saveCart(); return syncCart(); }
   if (g('open')) { if ($('#inst').classList.contains('on')) hide('#inst'); return openDetail(g('open').dataset.open); }
-  if (g('cat')) { st.cat = g('cat').dataset.cat; drawFilters(); return draw(); }
-  if (g('tag')) { const v = g('tag').dataset.tag; st.tags.has(v) ? st.tags.delete(v) : st.tags.add(v); drawFilters(); return draw(); }
-  if (g('gotag')) { st.tags = new Set([g('gotag').dataset.gotag]); st.cat = '전체'; hide('#detail'); drawFilters(); draw(); return $('#cats').scrollIntoView({ behavior: 'smooth', block: 'center' }); }
+  if (g('type')) { st.type = g('type').dataset.type; st.page = 1; return draw(); }
+  if (g('unit')) { st.unit = g('unit').dataset.unit; if (st.unit === 'single' && st.type === 'tool') st.type = 'all'; st.page = 1; draw(); return $('#types').scrollIntoView({ behavior: 'smooth', block: 'center' }); }
+  if (t.closest('#tagMore')) { st.tagsOpen = !st.tagsOpen; return drawFilters(); }
+  if (t.closest('#clearF')) { st.cat = '전체'; st.tags.clear(); st.type = 'all'; st.q = ''; $('#q').value = ''; st.page = 1; return draw(); }
+  if (t.id === 'flatMore') { st.page++; return draw(); }
+  const sc = t.closest('#grid .scard'); if (sc) { const [id, sub] = sc.dataset.single.split('::'); return openDetail(id, sub); }
+  if (g('cat')) { st.cat = g('cat').dataset.cat; st.page = 1; return draw(); }
+  if (g('tag')) { const v = g('tag').dataset.tag; st.tags.has(v) ? st.tags.delete(v) : st.tags.add(v); st.page = 1; return draw(); }
+  if (g('gotag')) { const v = g('gotag').dataset.gotag; st.tags = D.cats.includes(v) ? new Set() : new Set([v]); st.cat = D.cats.includes(v) ? v : '전체'; st.page = 1; hide('#detail'); draw(); return $('#cats').scrollIntoView({ behavior: 'smooth', block: 'center' }); }
   if (g('s')) { st.sort = g('s').dataset.s; document.querySelectorAll('#sort button').forEach(b => b.setAttribute('aria-pressed', b === g('s'))); return draw(); }
   if (t.id === 'subMore') { subN += 96; return drawSubs(); }
   const card = t.closest('#grid .card'); if (card) return openDetail(card.dataset.id);
@@ -267,9 +345,10 @@ document.addEventListener('keydown', e => {
   if (e.key === 'Escape' && topOv()) return hide('#' + topOv().id);
   if (e.key === '/' && !/INPUT|TEXTAREA/.test(document.activeElement.tagName)) { e.preventDefault(); $('#q').focus(); }
   if ((e.key === 'Enter' || e.key === ' ') && document.activeElement.matches('#grid .card')) { e.preventDefault(); openDetail(document.activeElement.dataset.id); }
+  if ((e.key === 'Enter' || e.key === ' ') && document.activeElement.matches('#grid .scard')) { e.preventDefault(); const [id, sub] = document.activeElement.dataset.single.split('::'); openDetail(id, sub); }
 });
 document.addEventListener('input', e => {
-  if (e.target.id === 'q') { clearTimeout(draw.h); draw.h = setTimeout(() => { st.q = e.target.value.trim().toLowerCase(); draw(); }, 140); }
+  if (e.target.id === 'q') { clearTimeout(draw.h); draw.h = setTimeout(() => { st.q = e.target.value.trim().toLowerCase(); st.page = 1; draw(); }, 140); }
   if (e.target.id === 'subq') { subQ = e.target.value; subN = 48; const pos = e.target.selectionStart; drawSubs(); const n = $('#subq'); n.focus(); n.setSelectionRange(pos, pos); }
 });
 $('#onlyInst').onchange = e => { st.only = e.target.checked; draw(); };
@@ -277,9 +356,9 @@ $('#cols').onchange = e => { const v = e.target.value; const g = $('#grid'); g.c
 $('#cartBtn').onclick = () => { drawCart(); show('#cart'); };
 $('#dockGo').onclick = $('#cartGo').onclick = () => { const E = [...cart.values()]; if (!E.length) return; hide('#cart'); openInstall(E, `장바구니 ${E.length}개 한 번에 설치`); };
 $('#cartClr').onclick = () => { cart.clear(); saveCart(); syncCart(); };
-$('#home').onclick = e => { e.preventDefault(); st.cat = '전체'; st.tags.clear(); st.q = ''; $('#q').value = ''; drawFilters(); draw(); scrollTo({ top: 0, behavior: 'smooth' }); };
+$('#home').onclick = e => { e.preventDefault(); st.cat = '전체'; st.tags.clear(); st.q = ''; st.type = 'all'; st.unit = 'repo'; st.page = 1; $('#q').value = ''; draw(); scrollTo({ top: 0, behavior: 'smooth' }); };
 addEventListener('hashchange', () => { const id = location.hash.slice(1); if (BY[id]) openDetail(id); });
-wob('#grid .card', 1.035); wob('.mini', 1.04);
+wob('#grid .card', 1.035); wob('.mini', 1.04); wob('#grid .scard', 1.04);
 
 /* ---------- boot ---------- */
 (async () => {
@@ -290,8 +369,9 @@ wob('#grid .card', 1.035); wob('.mini', 1.04);
     D = JSON.parse(new TextDecoder().decode(await new Blob(parts).arrayBuffer()));
   } catch (e) { $('#loading').innerHTML = `<b>카탈로그를 불러오지 못했어요</b>${esc(e.message)}`; return; }
   D.items.forEach((it, i) => { it._i = i; BY[it.id] = it; });
+  buildFlat();
   try { const v = localStorage.getItem('skillmart.cols'); if (v) { $('#cols').value = v; $('#cols').onchange({ target: $('#cols') }); } } catch (e) {}
-  document.querySelectorAll('.gen').forEach(e => e.textContent = D.generated || ''); loadCart(); drawFilters(); ticker(); draw();
+  document.querySelectorAll('.gen').forEach(e => e.textContent = D.generated || ''); loadCart(); ticker(); draw();
   const h = location.hash.slice(1); if (BY[h]) openDetail(h);
 })();
 }

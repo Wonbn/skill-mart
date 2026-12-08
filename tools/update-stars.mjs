@@ -1,4 +1,4 @@
-// GitHub Actions에서 매주 별 개수를 새로 받아 site/catalog.json 을 갱신합니다.
+// GitHub Actions에서 매일 별 개수·최근 커밋·보관 여부를 새로 받아 site/catalog.json 을 갱신합니다.
 // 로컬 실행: GITHUB_TOKEN=... node tools/update-stars.mjs  (토큰 없이도 60회/시간 한도 안에서 동작)
 import fs from 'node:fs';
 
@@ -10,11 +10,11 @@ if (process.env.GITHUB_TOKEN) headers.Authorization = `Bearer ${process.env.GITH
 const stars = {};
 for (const repo of [...new Set(data.items.map(i => i.repo))]) {
   const res = await fetch(`https://api.github.com/repos/${repo}`, { headers });
-  if (res.ok) stars[repo] = (await res.json()).stargazers_count;
+  if (res.ok) { const j = await res.json(); stars[repo] = { s: j.stargazers_count, pu: (j.pushed_at || '').slice(0, 10), ar: !!j.archived }; }
   else console.warn(`skip ${repo}: HTTP ${res.status}`);
 }
 let n = 0;
-for (const it of data.items) if (stars[it.repo] != null) { it.s = stars[it.repo]; n++; }
+for (const it of data.items) { const x = stars[it.repo]; if (x) { it.s = x.s; it.pu = x.pu; if (x.ar) it.ar = true; else delete it.ar; n++; } }
 if (n) {
   data.generated = new Date().toISOString().slice(0, 10);
   fs.writeFileSync(file, JSON.stringify(data));
