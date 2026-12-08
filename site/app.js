@@ -391,7 +391,7 @@ function wave(card) {
   const top = me.offsetTop, left = me.offsetLeft, W = me.offsetWidth, H = me.offsetHeight;
   for (const w of cws) {
     const p = w.firstElementChild;
-    if (w === me) { p.style.setProperty('--wd', '0ms'); p.style.setProperty('--ps', '1.06'); p.style.setProperty('--px', '0px'); p.style.setProperty('--py', '0px'); continue; }
+    if (w === me) { p.style.setProperty('--wd', '0ms'); p.style.setProperty('--ps', '1.05'); p.style.setProperty('--px', '0px'); p.style.setProperty('--py', '0px'); continue; }
     const dc = Math.round((w.offsetLeft - left) / W), dr = Math.round((w.offsetTop - top) / H), dist = Math.abs(dc) + Math.abs(dr);
     if (dist > 4 || Math.abs(dr) > 1) { p.style.setProperty('--px', '0px'); p.style.setProperty('--py', '0px'); p.style.setProperty('--ps', '1'); continue; }
     const f = Math.exp(-(dist - 1) * .55);
@@ -401,15 +401,30 @@ function wave(card) {
     p.style.setProperty('--ps', (1 - .025 * f).toFixed(3));
   }
 }
+// 뒤집힌 카드는 둥둥 움직임을 멈추고, 회전이 끝나면 평면(2D)으로 바꿔 글씨를 또렷하게
+function hold(c) {
+  const w = c.closest('.cw'), m = new DOMMatrix(getComputedStyle(w).transform);
+  w.style.transform = `translateY(${m.m42}px)`; w.classList.add('hold');
+  requestAnimationFrame(() => requestAnimationFrame(() => { w.style.transform = 'translateY(0)'; }));
+}
+function release(c) {
+  const w = c.closest('.cw'); w.classList.remove('hold'); w.style.transform = '';
+  if (c.classList.contains('flat')) { c.classList.remove('flat'); void c.offsetWidth; }
+  c.classList.remove('on');
+}
+document.addEventListener('transitionend', e => {
+  if (!e.target.classList.contains('flip') || e.propertyName !== 'transform') return;
+  const c = e.target.closest('.card'); if (c && c.classList.contains('on')) c.classList.add('flat');
+});
 if (HOVER && !RM) {
   document.addEventListener('pointerover', e => {
     const c = e.target.closest('#grid .card'); if (!c || c === curCard) return;
-    clearTimeout(flipT); if (curCard) curCard.classList.remove('on');
-    curCard = c; c.classList.add('on'); wave(c);
+    clearTimeout(flipT); if (curCard) release(curCard);
+    curCard = c; hold(c); c.classList.add('on'); wave(c);
   });
   document.addEventListener('pointerout', e => {
     const c = e.target.closest('#grid .card'); if (!c || c.contains(e.relatedTarget)) return;
-    flipT = setTimeout(() => { if (curCard === c) { c.classList.remove('on'); curCard = null; wave(null); } }, 60);
+    flipT = setTimeout(() => { if (curCard === c) { release(c); curCard = null; wave(null); } }, 60);
   });
 }
 /* ---------- 버튼: 젤리 + 옆 버튼 물방울 출렁 + 클릭 물결 ---------- */
