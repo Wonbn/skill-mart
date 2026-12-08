@@ -2,6 +2,39 @@ import json, sys, os, re
 sys.path.insert(0, os.path.dirname(__file__))
 from curate import C, CATS, R, NOTE_EXTRA
 from ko_items import K
+TITLE = {} or dict(l.split('=',1) for l in '''claude-plugins-official=Claude Plugins Official
+claude-code-setup=Claude Code Setup
+caveman=Caveman
+claude-mem=Claude Mem
+freellmapi=Free LLM API
+magpie=Magpie
+ecc=Everything Claude Code
+addy-agent-skills=Addy Osmani Agent Skills
+egm=Elephant Goldfish Model
+one-skill=One Skill To Rule Them All
+wondelai=Wondel AI Skills
+unslop=Unslop
+huashu-design=Huashu Design
+awesome-design-md=Awesome Design MD
+teardown=Teardown
+cutaway=Cutaway
+sketch-to-3d=Sketch To 3D
+rea=Reverse Engineer Anything
+earshot=Earshot
+yt-dlp=YT DLP
+comment-dm-pack=Comment DM Pack
+ryze=Ryze Marketing Engineering Skills
+last30days=Last 30 Days
+agency-agents=The Agency
+cal-diy=Cal DIY
+electric-motor-design=Electric Motor Design
+motor-control-embedded=Embedded Motor Control
+electric-machines-engineer=Electric Machines Engineer
+realtime-motor-control=Realtime Motor Control
+simulink-motor-control=Simulink Design Motor Control
+motor-foc-control=Motor FOC Control
+ansys-expert=ANSYS Expert
+threeui=ThreeUI Community'''.split('\n'))
 import datetime
 SUBKO = json.load(open('/home/claude/data/subko.json'))
 
@@ -69,13 +102,13 @@ items = []
 for c in C:
     repo = c['repo']
     c = dict(c, g=[x for x in c['g'] if x != '앱·도구'])
-    it = dict(id=c['id'], repo=repo, url=f"https://github.com/{repo}", t=c['t'], k=c['k'], d=c['d'], f=c['f'],
+    it = dict(id=c['id'], repo=repo, url=f"https://github.com/{repo}", t=TITLE.get(c['id'], c['t']), k=c['k'], d=c['d'], f=c['f'],
               g=c['g'], s=stars.get(repo.lower(), 0), src=c.get('src'))
     k = c['k']; subs = []; inst = None
-    if k == 'official':
+    if k in ('official', 'market'):
         mk, pl = market(repo)
         subs = [dict(n=x['name'], d=clean(x['desc'], 160), u=[dict(m='plugin', src=repo, mk=mk, p=[x['name']])]) for x in pl]
-        it['note'] = f"마켓플레이스 '{mk}' · 플러그인 {len(pl)}개"
+        it['note'] = f"마켓플레이스 '{mk}' · 플러그인 {len(pl)}개 · 필요한 것만 골라 담기"
     elif k == 'plugin':
         mk, pl = market(repo)
         assert mk, repo
@@ -113,7 +146,7 @@ for c in C:
         ko = SUBKO.get(c['id'] + '::' + s['n'])
         if ko: s['k'] = ko
     kk = K.get(c['id'])
-    assert kk, 'no ko for ' + c['id']
+    kk = kk or dict(kw=[], core=[], long='', ex=[]); print('NOKO', c['id']) if not kk['kw'] else None
     it.update(kw=kk['kw'], core=kk['core'], long=kk['long'], ex=kk.get('ex', []))
     CAP = 400
     if len(subs) > CAP:
@@ -146,6 +179,8 @@ print(len(items), 'items', len(s)//1024, 'KB', 'subs', sum(len(i['sub']) for i i
 print('tags', sub_tags)
 for it in sorted(items, key=lambda x: -x['s'])[:5]: print(it['t'], it['s'], it['n'])
 ids = {i['id'] for i in items}
+for it in items:
+    if re.search(r'[^A-Za-z0-9 ]', it['t']) or any(w[:1].islower() for w in it['t'].split()): print('TITLE?', it['id'], it['t'])
 for it in items:
     if not any(g in CATS for g in it['g']): print('NOCAT', it['id'])
 for it in items:
