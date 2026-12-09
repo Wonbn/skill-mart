@@ -2,6 +2,7 @@ import json, sys, os, re
 sys.path.insert(0, os.path.dirname(__file__))
 from curate import C, CATS, R, NOTE_EXTRA
 from ko_items import K
+from install_tools import HOW, REQ_FIX, REC_FIX
 TITLE = {} or dict(l.split('=',1) for l in '''claude-plugins-official=Claude Plugins Official
 claude-code-setup=Claude Code Setup
 caveman=Caveman
@@ -125,6 +126,8 @@ for c in C:
         subs = [dict(n=s['name'], d=s['desc'], u=[u]) for s, u in zip(sk, inst)] if len(sk) > 1 else []
         if len(sk) == 1 and not it['d']: it['d'] = sk[0]['desc']
         it['note'] = f"스킬 폴더 {len(sk)}개를 ~/.claude/skills 에 복사"
+        if len(sk) == 1:
+            it['k'] = k = 'skill'; it['note'] = '스킬 1개를 ~/.claude/skills 에 복사'
     elif k == 'skill':
         p = c['path']; name = p.split('/')[-1]
         assert any(s['path'] == p for s in raw[repo]['skills']), p
@@ -133,13 +136,17 @@ for c in C:
         total = len({s['name'] for s in raw[repo]['skills']})
         it['note'] = f"{repo} 컬렉션({total:,}개 스킬) 중 1개 · 별은 저장소 기준"
     elif k == 'tool':
-        if c.get('cmd'): inst = [dict(m='cmd', sh=c['cmd'], label=c['t'])]
-        it['note'] = '스킬이 아닌 앱·도구입니다' + (' · 명령어로 설치' if inst else ' · GitHub 안내에 따라 설치')
+        h = HOW.get(c['id'])
+        assert h, 'NOHOW ' + c['id']
+        inst = h['u']
+        it['how'] = [dict(os=o, t=t_, sh=sh_, url=ur_) for o, t_, sh_, ur_ in h['steps']]
+        auto = any(u['m'] == 'cmd' for u in inst)
+        it['note'] = '스킬이 아닌 앱·도구입니다 · ' + ('설치 명령을 장바구니 스크립트가 실행' if auto else '아래 설치 방법을 따라 직접 설치 (장바구니 스크립트에 할 일로 표시)')
     it['n'] = len(subs) if subs else (len(inst) if inst and k != 'tool' else 0)
     if k == 'plugin' and not subs: it['n'] = len(inst[0]['p'])
     if c['id'] == 'babysitter':
         it['more'] = len(subs); subs = []
-        it['note'] = '플러그인 babysitter@babysitter · 도메인 스킬 2,000여 개는 GitHub에서 확인 (모터 관련 스킬은 별도 카드)'
+        it['note'] = '플러그인 babysitter@babysitter · 도메인 스킬 2,000여 개 중 모터 관련 스킬만 아래에 표시 (나머지는 GitHub)'
     for s in subs:
         tg = infer(s['n'], s.get('d', ''), it['g'])
         if tg: s['tg'] = tg
@@ -152,7 +159,9 @@ for c in C:
     if len(subs) > CAP:
         it['more'] = len(subs) - CAP; subs = subs[:CAP]
     it['sub'] = subs
-    r = R.get(c['id'], {})
+    r = dict(R.get(c['id'], {}))
+    if c['id'] in REQ_FIX: r['req'] = REQ_FIX[c['id']]
+    if c['id'] in REC_FIX: r['rec'] = REC_FIX[c['id']]
     it['req'] = [dict(n=a, why=b_, cmd=cm) for a, b_, cm in r.get('req', [])]
     it['rec'] = [dict(n=a, why=b_, ref=(rf[1:] if rf and rf.startswith('@') else None), url=(rf if rf and rf.startswith('http') else None)) for a, b_, rf in r.get('rec', [])]
     base = []
@@ -166,6 +175,32 @@ for c in C:
             if u['m'] == 'copy': u['post'] = post
     it['u'] = inst
     items.append(it)
+
+# ---- 단일 스킬이 묶음(스킬 묶음·플러그인)에 이미 들어 있으면 묶음을 우선하고 단일 카드를 없앤다
+BUNDLE_K = ('skills', 'plugin', 'market', 'official')
+inb = {}
+for b in items:
+    if b['k'] in BUNDLE_K:
+        for sb in b['sub']:
+            u = sb['u'][0]
+            if u['m'] == 'copy': inb[(u['repo'], u['path'])] = b['id']
+moved = {}
+for it in items:
+    if it['k'] != 'skill' or not it.get('u'): continue
+    u = it['u'][0]
+    host = inb.get((u['repo'], u['path']))
+    if not host:  # 하위 목록을 숨긴 플러그인(예: babysitter)에 포함된 경우 → 그 묶음의 하위 스킬로 옮김
+        host = next((b['id'] for b in items if b['k'] in BUNDLE_K and b['repo'] == u['repo'] and b.get('more')), None)
+        if host:
+            hb = next(b for b in items if b['id'] == host)
+            hb['sub'].append(dict(n=u['name'], d='', k=it['d'], u=[u], tg=[t for t in it['g'] if t not in CATS]))
+            hb['g'] = list(dict.fromkeys(hb['g'] + it['g']))
+    if host: moved[it['id']] = host; print('DEDUP', it['id'], '->', host)
+items = [it for it in items if it['id'] not in moved]
+for it in items:
+    for r_ in it['rec']:
+        if r_['ref'] in moved: r_['ref'] = moved[r_['ref']]
+    seen_ = set(); it['rec'] = [r_ for r_ in it['rec'] if r_['ref'] != it['id'] and not ((r_['ref'] or r_['n']) in seen_ or seen_.add(r_['ref'] or r_['n']))]
 
 alltags = {}
 for it in items:
@@ -188,4 +223,4 @@ for it in items:
     for r_ in it['rec']:
         if r_['ref'] and r_['ref'] not in ids: print('BADREF', it['id'], r_['ref'])
 for k_ in R:
-    if k_ not in ids: print('BADR', k_)
+    if k_ not in ids and k_ not in moved: print('BADR', k_)

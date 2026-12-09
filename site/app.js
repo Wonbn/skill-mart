@@ -234,13 +234,62 @@ function guideBody(k) {
 }
 function progRow(r, who) {
   const isSkillRef = r.ref && BY[r.ref] && BY[r.ref].k !== 'tool';
-  const k = isSkillRef ? null : window.guideKey(r.n, r.cmd);
+  const k = isSkillRef ? null : (r.k || window.guideKey(r.n, r.cmd));
   const name = r.ref && BY[r.ref] ? `<button class="lnk" data-open="${esc(r.ref)}">${esc(r.n)} →</button>` : `<b>${esc(r.n)}</b>`;
   const why = `<span>${esc(who || r.why || '')}</span>`;
   if (!k || !window.GUIDES[k]) return `<li class="plain">${name}${why}</li>`;
   return `<li><details class="tg"><summary>${TUBE}<span class="sm">${name}${why}</span><small>확인·설치 방법</small></summary>${guideBody(k)}</details></li>`;
 }
 function progBox(cls, title, rows) { return rows.length ? `<div class="${cls}"><h4>${title}</h4><ul>${rows.join('')}</ul></div>` : ''; }
+
+/* ---------- 설치 방법 (상세 화면) ---------- */
+const OSL = { all: '모든 OS', unix: 'macOS·Linux', mac: 'macOS', win: 'Windows', lin: 'Linux' };
+function howSteps(it) {
+  if (it.how) return it.how;
+  const u = (it.u || [])[0]; if (!u) return null;
+  if (u.m === 'plugin') return [
+    { os: 'all', t: 'Claude Code 안에서 마켓플레이스 등록', sh: `/plugin marketplace add https://github.com/${u.src}` },
+    ...u.p.map(p => ({ os: 'all', t: `플러그인 설치`, sh: `/plugin install ${p}@${u.mk}` })),
+    { os: 'all', t: '적용', sh: '/reload-plugins' }];
+  if (u.m === 'copy' && it.u.length === 1) {
+    const dst = `~/.claude/skills/${u.name}`;
+    return u.path ? [
+      { os: 'unix', t: '스킬 폴더만 내려받아 ~/.claude/skills 에 복사', sh: `git clone -q --depth 1 --filter=blob:none --sparse https://github.com/${u.repo} /tmp/sk && git -C /tmp/sk sparse-checkout set "${u.path}" && cp -R "/tmp/sk/${u.path}" ${dst} && rm -rf /tmp/sk` },
+      { os: 'win', t: 'Windows는 아래 ‘바로 설치’의 Windows 탭 스크립트를 쓰는 것이 가장 쉬워요', sh: null }]
+      : [{ os: 'all', t: '저장소 전체가 스킬 하나 — ~/.claude/skills 에 받기', sh: `git clone --depth 1 https://github.com/${u.repo} ${dst}` }];
+  }
+  return null;
+}
+function howBox(it) {
+  const S = howSteps(it); if (!S) return it.u && it.u.length ? `<div class="how"><h4>설치 방법</h4><p class="hw">스킬 폴더가 여러 개라 아래 <b>바로 설치</b>가 운영체제별 한 번에 실행되는 스크립트를 만들어 줍니다.</p></div>` : '';
+  const auto = it.k !== 'tool' || (it.u || []).some(u => u.m === 'cmd');
+  return `<div class="how"><h4>설치 방법</h4><ol>${S.map(h => `<li><p>${esc(h.t)}${h.url ? ` <a href="${esc(h.url)}" target="_blank" rel="noopener">열기 ↗</a>` : ''}</p>${h.sh ? codeRow(OSL[h.os] || h.os, h.sh) : `<span class="osb">${OSL[h.os] || h.os}</span>`}</li>`).join('')}</ol>
+    <p class="hw">${auto ? '담기 → 장바구니 스크립트가 이 설치를 대신 실행합니다.' : '셀프호스팅·데스크톱 앱이라 스크립트가 대신 설치할 수 없어, 장바구니 스크립트 끝에 <b>직접 해야 할 일</b>로 이 안내를 띄웁니다.'}</p></div>`;
+}
+
+/* ---------- 장바구니의 필수 프로그램 합치기 ---------- */
+// 같은 프로그램(Node.js 18+ / 20+ / 24+ …)은 하나로 묶고, 가장 높은 최소 버전을 남긴다.
+const VERK = new Set(['node', 'python', 'java', 'rust', 'claude']);
+const GENERIC = new Set(['acct', 'license', 'browser']);
+const vcmp = (a, b) => { const x = a.split('.').map(Number), y = b.split('.').map(Number); for (let i = 0; i < Math.max(x.length, y.length); i++) { const d = (x[i] || 0) - (y[i] || 0); if (d) return d; } return 0; };
+function mergeReq(list) { // list: [{n, cmd, who}]
+  const G = new Map();
+  for (const r of list) {
+    const k = window.guideKey(r.n, r.cmd), key = k && !GENERIC.has(k) ? k : 'n:' + r.n;
+    if (!G.has(key)) G.set(key, { key, k, cmd: r.cmd, names: [], who: [], min: null, max: null });
+    const g = G.get(key); if (!g.names.includes(r.n)) g.names.push(r.n); if (!g.who.includes(r.who)) g.who.push(r.who); if (!g.cmd && r.cmd) g.cmd = r.cmd;
+    if (k && VERK.has(k)) {
+      const m = r.n.match(/(\d+(?:\.\d+)*)(?:\s*[–-]\s*(\d+(?:\.\d+)*))?/);
+      if (m) { if (!g.min || vcmp(m[1], g.min) > 0) g.min = m[1]; if (m[2] && (!g.max || vcmp(m[2], g.max) < 0)) g.max = m[2]; }
+    }
+  }
+  return [...G.values()].map(g => {
+    const T = g.k && window.GUIDES[g.k] ? window.GUIDES[g.k].t.replace(/\s*\d.*$/, '') : null;
+    const label = g.names.length === 1 && !g.min ? g.names[0] : (T || g.names[0]) + (g.min ? ` ${g.min} 이상` : '') + (g.max ? ` (${g.max} 이하)` : '');
+    const vs = g.names.length > 1 ? `${g.min ? '요구 버전이' : '표기가'} 다른 ${g.names.length}개(${g.names.join(' · ')})를 하나로 합쳤어요${g.min ? ` — ${g.min} 이상 하나만 깔면 모두 충족` : ''}` : '';
+    return { label, cmd: g.cmd, who: g.who.join(', '), min: g.min, note: vs, k: g.k };
+  });
+}
 
 /* ---------- live GitHub info (상세를 열 때 1회, 1시간 캐시) ---------- */
 const ago = d => { const n = Math.floor((Date.now() - new Date(d)) / 864e5); return n <= 0 ? '오늘' : n < 30 ? n + '일 전' : n < 365 ? Math.floor(n / 30) + '개월 전' : Math.floor(n / 365) + '년 전'; };
@@ -271,6 +320,7 @@ function openDetail(id, q) {
      ${it.ex && it.ex.length ? `<h4 class="dh">이렇게 써요</h4><ul class="exl">${it.ex.map(f => `<li>${esc(f)}</li>`).join('')}</ul>` : ''}
      <div class="chiprow">${it.g.map(g => `<button data-gotag="${esc(g)}">#${esc(g)}</button>`).join('')}</div>
      ${it.note ? `<p class="note">${esc(it.note)}</p>` : ''}${it.x ? `<p class="note">${esc(it.x)}</p>` : ''}
+     ${howBox(it)}
      ${progBox('need', '⚠ 설치 전에 필요해요', it.req.map(r => progRow(r)))}
      ${progBox('pair', '＋ 같이 쓰면 좋아요', it.rec.map(r => progRow(r)))}
      ${progBox('base', '기본 준비물', it.base.map(b => progRow({ n: b, cmd: b === 'git' ? 'git' : 'claude', why: b === 'git' ? '스킬 폴더 내려받기' : '플러그인 설치·실행' })))}
@@ -299,28 +349,31 @@ function drawCart() {
   const E = [...cart.values()];
   $('#clist').innerHTML = E.length ? E.map(r => { const [c, gi] = col(r.it); return `<div class="ci"><div class="ic${r.it.k === 'tool' ? ' tool' : ''}" style="--c:${c};--gi:${gi}">${esc(glyph(r.title)[0])}</div><div><b>${esc(r.title)}</b><small>${esc(r.kind)}</small></div><button data-rm="${esc(r.key)}" aria-label="${esc(r.title)} 빼기">×</button></div>`; }).join('') : `<div class="cempty"><b style="color:var(--ink);font-size:18px">장바구니가 비어 있어요</b><br>카드의 ‘담기’를 눌러 보세요.</div>`;
   const P = SkillGen.plan(E.flatMap(r => r.units));
-  $('#csum').innerHTML = `<span>플러그인 <b>${P.plugins.length}</b></span><span>스킬 폴더 <b>${P.copies.length}</b></span><span>도구 <b>${P.cmds.length}</b></span>`;
+  $('#csum').innerHTML = `<span>플러그인 <b>${P.plugins.length}</b></span><span>스킬 폴더 <b>${P.copies.length}</b></span><span>앱·도구 <b>${P.cmds.length + P.manuals.length}</b></span>`;
   $('#cartGo').disabled = !E.length; $('#cartClr').style.display = E.length ? '' : 'none';
 }
 let itab = 'bash';
 function openInstall(entries, title) {
   const units = entries.flatMap(r => r.units), P = SkillGen.plan(units);
-  const checks = [], recs = new Map();
-  for (const r of entries) { for (const q of r.it.req) checks.push({ cmd: q.cmd, label: q.n, who: r.it.t }); for (const q of r.it.rec) if (!recs.has(q.n)) recs.set(q.n, { ...q, who: r.it.t }); }
+  const raw = [], recs = new Map();
+  for (const r of entries) { for (const q of r.it.req) raw.push({ n: q.n, cmd: q.cmd, who: r.it.t }); for (const q of r.it.rec) if (!recs.has(q.n)) recs.set(q.n, { ...q, who: r.it.t }); }
+  const needBase = [['Claude Code', 'claude', '플러그인 설치'], ['git', 'git', '스킬 폴더 내려받기']];
+  const M = mergeReq(raw);
+  const fixOf = (k, os) => { const G = k && window.GUIDES[k]; if (!G) return ''; const c = G.all || (os === 'ps' ? G.win : (G.mac && G.lin && G.mac !== G.lin ? `macOS: ${G.mac}  /  Linux: ${G.lin}` : G.mac || G.lin)); return c && !c.startsWith('§') ? c : (G.url ? '안내: ' + G.url : ''); };
+  const checks = M.map(m => ({ cmd: m.cmd, label: m.label, who: m.who, min: m.min, fix: fixOf(m.k, 'bash'), fixPs: fixOf(m.k, 'ps') }));
   const meta = { date: new Date().toLocaleDateString('sv-SE'), count: entries.length, checks };
-  const reqU = [...new Map(checks.map(c => [c.label, c])).values()];
-  const whoOf = c => checks.filter(x => x.label === c.label).map(x => x.who).filter((v, i, s) => s.indexOf(v) === i).join(', ');
-  const box = `<details class="tg big"${reqU.length ? ' open' : ''}><summary>${TUBE}<span class="sm"><b>필요한 프로그램 확인·설치 방법</b><span>필수 ${reqU.length}개 · 추천 ${recs.size}개 — 스크립트도 시작할 때 자동으로 확인합니다</span></span></summary><div class="tgin">`
-    + progBox('need', '⚠ 필수', reqU.map(c => progRow({ n: c.label, cmd: c.cmd }, whoOf(c))))
+  const merged = raw.length - M.length;
+  const box = `<details class="tg big"${M.length ? ' open' : ''}><summary>${TUBE}<span class="sm"><b>필요한 프로그램 확인·설치 방법</b><span>필수 ${M.length}개${merged > 0 ? ` (겹치는 ${merged}개 합침)` : ''} · 추천 ${recs.size}개 — 스크립트도 시작할 때 자동으로 확인합니다</span></span></summary><div class="tgin">`
+    + progBox('need', '⚠ 필수', M.map(m => progRow({ n: m.label, cmd: m.cmd, k: m.k }, m.note ? m.who + ' — ' + m.note : m.who)))
     + progBox('pair', '＋ 같이 쓰면 좋은 것', [...recs.values()].slice(0, 10).map(q => progRow(q)))
-    + progBox('base', '기본 준비물', [progRow({ n: 'Claude Code', cmd: 'claude', why: '플러그인 설치' }), progRow({ n: 'git', cmd: 'git', why: '스킬 폴더 내려받기' })])
+    + progBox('base', '기본 준비물', needBase.filter(([, c]) => !M.some(m => m.k === c)).map(([n, c, w]) => progRow({ n, cmd: c, why: w })))
     + `</div></details>`;
   const out = { bash: SkillGen.bash(units, meta), ps: SkillGen.ps(units, meta), slash: SkillGen.slash(units) };
   const steps = { bash: ['macOS·Linux에서 터미널을 엽니다', '아래 스크립트를 복사해 붙여 넣고 Enter', 'Claude Code를 다시 시작합니다'],
     ps: ['Windows에서 PowerShell을 엽니다', '아래 스크립트를 복사해 붙여 넣고 Enter', 'Claude Code를 다시 시작합니다'],
     slash: ['Claude Code를 실행합니다', '플러그인 명령을 한 줄씩 입력합니다', '나머지는 문장을 붙여 넣어 맡깁니다'] };
   const render = () => {
-    $('#ibody').innerHTML = `<h2>${esc(title)}</h2><p>플러그인 ${P.plugins.length} · 스킬 폴더 ${P.copies.length} · 도구 ${P.cmds.length} — 웹페이지가 컴퓨터에 직접 설치할 수는 없어서, 한 번에 실행되는 설치 명령을 만들었어요.</p>
+    $('#ibody').innerHTML = `<h2>${esc(title)}</h2><p>플러그인 ${P.plugins.length} · 스킬 폴더 ${P.copies.length} · 앱·도구 ${P.cmds.length}${P.manuals.length ? ` · 직접 할 일 ${P.manuals.length}` : ''} — 웹페이지가 컴퓨터에 직접 설치할 수는 없어서, 한 번에 실행되는 설치 명령을 만들었어요.</p>
      ${box}<div class="itabs" role="tablist">${[['bash', 'macOS · Linux'], ['ps', 'Windows'], ['slash', 'Claude Code 안에서']].map(([k, l]) => `<button role="tab" data-itab="${k}" aria-selected="${itab === k}">${l}</button>`).join('')}</div>
      <ol class="steps">${steps[itab].map(s => `<li>${esc(s)}</li>`).join('')}</ol>
      <div class="code"><pre id="icode" tabindex="0">${esc(out[itab])}</pre></div>
